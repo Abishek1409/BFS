@@ -3222,6 +3222,25 @@ function applyPreBillAmendment(orderId, amendmentId, amendment, order) {
   showSuccessToast('Order updated', 'Additional items were added to the existing order.');
 }
 
+// Waiter added items after the bill was printed: update the queue row (items + amount)
+// the same way the counter "+ Add" does. Idempotent per amendment, so replays and
+// reprint retries do not count the items twice.
+function applyAmendmentToBilledQueueRow(orderId, amendmentId, additions) {
+  var row = orderQueue.find(function(item) { return item.serverId === orderId; });
+  if (!row) return;
+  row.appliedAmendments = Array.isArray(row.appliedAmendments) ? row.appliedAmendments : [];
+  if (row.appliedAmendments.indexOf(amendmentId) !== -1) return;
+  var alreadyListed = (row.items || []).some(function(item) { return item && item.amendmentId === amendmentId; });
+  if (!alreadyListed) {
+    row.items = (row.items || []).concat(additions);
+    row.amount = Number(row.amount) + additions.reduce(function(sum, item) { return sum + item.total; }, 0);
+  }
+  row.appliedAmendments.push(amendmentId);
+  persistPendingManualOrders();
+  renderQueue();
+  if (addOnOrderId === row.id) updateAddOnBanner();
+}
+
 async function applyBilledOrderAmendment(orderId, amendmentId, amendment, orderStatus, billNo) {
   var key = orderId + '/' + amendmentId;
   if (processingOrderAmendments[key]) return processingOrderAmendments[key];
@@ -3244,6 +3263,8 @@ async function applyBilledOrderAmendmentOnce(orderId, amendmentId, amendment, or
     window.BillHistory._formatDate(new Date(Number(amendment.createdAt) || Date.now()));
   var recordId = billDate + '_' + String(billNo);
   var record = await window.BillHistory.appendBillItems(recordId, amendmentId, additions);
+  // Show the added items and new total on the billed order waiting for Cash / GPay.
+  applyAmendmentToBilledQueueRow(orderId, amendmentId, additions);
   var amendmentRef = firebase.database().ref('orderAmendments/' + orderId + '/' + amendmentId);
   await amendmentRef.update({ status: 'updated', updatedAt: Date.now() });
 
