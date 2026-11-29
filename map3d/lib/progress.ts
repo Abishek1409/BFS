@@ -62,6 +62,14 @@ export function withPaid(p: ProgressRecord, billNo: string | undefined, now: num
   return next;
 }
 
+/** Bill printed, customer still at the table: record the bill number, stay unpaid. */
+export const withBillNo = (p: ProgressRecord, billNo: string | undefined, now: number): ProgressRecord =>
+  billNo && p.billNo !== billNo ? { ...p, billNo, updatedAt: now } : p;
+
+/** Paid at the counter (Cash / GPay): the customer has left, so the order is done. */
+export const withPayment = (p: ProgressRecord, billNo: string | undefined, now: number): ProgressRecord =>
+  withStage(withPaid(p, billNo || p.billNo, now), 'served', now);
+
 /** Served and paid → the record can move to history (Req 8.7). */
 export function isClosable(p: ProgressRecord): boolean {
   return p.stage === 'served' && p.paid;

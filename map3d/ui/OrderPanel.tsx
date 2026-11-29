@@ -36,6 +36,7 @@ export function OrderPanel({ table }: { table: string }) {
           <span className="lm-status" style={statusStyle(view.status)}>
             <span className="lm-dot" aria-hidden="true" />{meta.label}
             {view.paid && <span className="lm-badge lm-badge-paid">Paid</span>}
+            {o && <span className="lm-badge lm-badge-lock">🔒 Locked until paid</span>}
           </span>
         </div>
         <button type="button" className="lm-btn" onClick={close} aria-label="Close order panel">✕</button>
@@ -81,6 +82,8 @@ export function OrderPanel({ table }: { table: string }) {
           <div className="lm-row">
             {o.paid ? (
               <span className="lm-badge lm-badge-paid">{o.billNo ? `Billed #${o.billNo}` : 'Billed'}</span>
+            ) : o.billNo ? (
+              <span className="lm-badge">Bill #{o.billNo} · waiting for Cash / GPay</span>
             ) : BillingBridge.canBill(o.orderId) ? (
               <button type="button" className="lm-btn lm-btn-primary"
                 onClick={() => toBilling(() => BillingBridge.billOrder(o.orderId))}>

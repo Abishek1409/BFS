@@ -6,8 +6,8 @@ import { historyDate } from './counters.ts';
 import { LIVE_KEYS, PATHS, liveRef, runTxn } from './firebase.ts';
 import type { Database, DataSnapshot, Reference, SnapshotCb } from './firebase.ts';
 import { findTable } from './layout.ts';
-import { isValidOrder } from './orders.ts';
-import { asProgress, createFrom, isClosable, withPaid, withStage } from './progress.ts';
+import { isValidOrder, orderTime } from './orders.ts';
+import { asProgress, createFrom, isClosable, withBillNo, withPayment, withStage } from './progress.ts';
 import type { ProgressRecord } from './types.ts';
 
 export interface RecorderOptions { now?: () => number; }
@@ -47,9 +47,9 @@ export function startRecorder(db: Database, opts: RecorderOptions = {}): () => v
     const served = raw.status === 'served';
     const valid = isValidOrder(raw);
     if (!valid && !served) return;                      // Req 1.6: ignore invalid orders
-    if (valid && !active.has(id) && await inHistory(id, raw.createdAt as number)) return;
+    if (valid && !active.has(id) && await inHistory(id, orderTime(raw))) return;
 
-    await runTxn(db, PATHS.progressItem(id), current => {
+    const res = await runTxn(db, PATHS.progressItem(id), current => {
       const t = now();
       let p = current == null ? null : asProgress(id, current);
       if (current != null && !p) return undefined;      // malformed record: leave untouched
@@ -62,21 +62,34 @@ export function startRecorder(db: Database, opts: RecorderOptions = {}): () => v
       }
       return served ? withStage(p, 'served', t) : p;
     });
+    // A committed non-served write here means a new record was created: the waiter app
+    // placed an order, so lock its table until the counter takes payment. Only layout
+    // tables (unknown numbers would create junk nodes); idempotent across billing tabs.
+    const table = isObj(res.value) ? String(res.value.table) : '';
+    if (res.committed && !served && findTable(table)) {
+      liveRef(db, PATHS.live).update({ [LIVE_KEYS.tableOccupied(table)]: true }).catch(err => log('lock', err));
+    }
   }
 
-  /** `orderStatus/{id}` = billed → mark the Progress_Record as paid. */
+  /**
+   * `orderStatus/{id}`: billed → show the bill number (table stays locked);
+   * paid (Cash / GPay at the counter) → the customer has left: close the order and free the table.
+   */
   function watchPaid(id: string): void {
     if (paidSubs.has(id)) return;
     const ref = db.ref(PATHS.orderStatus(id));
     paidSubs.set(id, listen(ref, 'value', snap => {
       const v = snap.val();
-      if (!isObj(v) || v.status !== 'billed') return;
+      if (!isObj(v)) return;
+      const paid = v.paid === true || v.status === 'paid';
+      if (!paid && v.status !== 'billed') return;
       const billNo = typeof v.billNo === 'string' || typeof v.billNo === 'number' ? String(v.billNo) : undefined;
       runTxn(db, PATHS.progressItem(id), current => {
         if (current == null) return current;
         const p = asProgress(id, current);
-        if (!p || p.paid) return undefined;
-        return withPaid(p, billNo, now());
+        if (!p) return undefined;
+        const next = paid ? withPayment(p, billNo, now()) : withBillNo(p, billNo, now());
+        return next === p ? undefined : next;
       }).catch(err => log(`paid update failed for ${id}`, err));
     }));
   }

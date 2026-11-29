@@ -32,10 +32,11 @@ export function ListView() {
               <span className="lm-status">
                 <span className="lm-dot" aria-hidden="true" />{meta.label}
                 {t.paid && <span className="lm-badge lm-badge-paid">Paid</span>}
+                {o && <span className="lm-badge lm-badge-lock">🔒 Locked</span>}
               </span>
               {o && (
                 <span className="lm-order-meta">
-                  #{shortOrderNo(o.orderNo)} · {elapsed(o.createdAt, now)}
+                  {o.billNo ? `Bill #${o.billNo}` : `#${shortOrderNo(o.orderNo)}`} · {elapsed(o.createdAt, now)}
                   {t.extraOrders > 0 && ` · +${t.extraOrders}`}
                 </span>
               )}

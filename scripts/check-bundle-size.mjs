@@ -10,7 +10,8 @@ import { join, relative } from 'node:path';
 const OUT_DIR = 'dist/live-map';
 const KB = 1024;
 // React + react-dom alone are ~67 KB gzip, so app gets 90 KB; total stays at 400 KB (Req 17.5).
-const BUDGETS = { boot: 5 * KB, app: 90 * KB, scene: 310 * KB, total: 400 * KB };
+// boot was raised from 5 KB to 5.25 KB for the waiter-order table lock / payment unlock in the recorder.
+const BUDGETS = { boot: 5.25 * KB, app: 90 * KB, scene: 310 * KB, total: 400 * KB };
 
 const meta = JSON.parse(readFileSync(join(OUT_DIR, 'meta.json'), 'utf8'));
 const outputs = Object.keys(meta.outputs).filter((f) => !f.endsWith('.map'));

@@ -11,7 +11,7 @@ npm run typecheck
 npm run test:live-map
 ```
 
-`npm run build` bundles `boot.js` (always loaded) plus the lazy app and scene chunks, then fails if a gzip budget is exceeded (boot 5 KB, app 90 KB, scene 310 KB, total 400 KB).
+`npm run build` bundles `boot.js` (always loaded) plus the lazy app and scene chunks, then fails if a gzip budget is exceeded (boot 5.25 KB, app 90 KB, scene 310 KB, total 400 KB).
 
 The map uses the Firebase app that `index.html` already initialises from `firebase-config.js`. Without a config it opens in offline mode with the built-in layout.
 

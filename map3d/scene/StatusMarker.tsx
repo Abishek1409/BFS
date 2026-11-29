@@ -11,7 +11,9 @@ function OrderLabel({ t }: { t: TableView }) {
   const o = t.primary!;
   return (
     <>
-      <span className="lm-marker-no">#{shortOrderNo(o.orderNo)}</span>
+      {/* An open order locks the table until the counter takes payment. */}
+      <span className="lm-lock" title="Locked until paid">🔒</span>
+      <span className="lm-marker-no">{o.billNo ? `Bill #${o.billNo}` : `#${shortOrderNo(o.orderNo)}`}</span>
       <span className="lm-marker-time">{elapsed(o.createdAt, now)}</span>
       {t.extraOrders > 0 && <span className="lm-badge">+{t.extraOrders}</span>}
       {t.paid && <span className="lm-badge lm-badge-paid">Paid</span>}

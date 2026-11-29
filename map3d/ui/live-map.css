@@ -86,6 +86,8 @@
 .lm-status { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--text); }
 .lm-badge { display: inline-block; padding: 1px 7px; border-radius: 50px; font-size: .7rem; font-weight: 700; border: 1px solid var(--border); color: var(--accent); }
 .lm-badge-paid { background: var(--lm-ready); border-color: var(--lm-ready); color: #08140a; }
+.lm-badge-lock { margin-left: 4px; border-color: var(--lm-needs-bill); color: var(--lm-needs-bill); }
+.lm-lock { font-size: .8em; line-height: 1; }
 .lm-badge-warn { color: var(--lm-needs-bill); border-color: var(--lm-needs-bill); }
 
 /* Top bar */

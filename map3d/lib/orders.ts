@@ -19,11 +19,14 @@ const num = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-/** Valid when the record has a non-empty table and a numeric createdAt (Req 1.6). */
+/** When the order was placed: `createdAt`, or `timestamp` as written by the waiter app. 0 when missing. */
+export const orderTime = (raw: unknown): number =>
+  isObj(raw) ? Math.max(0, typeof raw.createdAt === 'number' ? num(raw.createdAt) : num(raw.timestamp)) : 0;
+
+/** Valid when the record has a non-empty table and a numeric createdAt / timestamp (Req 1.6). */
 export function isValidOrder(raw: unknown): raw is Obj {
   if (!isObj(raw)) return false;
-  const createdAt = raw.createdAt;
-  return str(raw.table) !== '' && typeof createdAt === 'number' && Number.isFinite(createdAt) && createdAt > 0;
+  return str(raw.table) !== '' && orderTime(raw) > 0;
 }
 
 /** Preference labels, matching the billing page rules (defaults are omitted). */
@@ -74,7 +77,7 @@ export function normalizeOrder(raw: unknown): NormalizedOrder | null {
     orderNo: str(raw.orderNo),
     table: str(raw.table),
     total,
-    createdAt: raw.createdAt as number,
+    createdAt: orderTime(raw),
     status: str(raw.status),
     items,
   };

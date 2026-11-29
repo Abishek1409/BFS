@@ -3470,6 +3470,17 @@ function getAddOnOrder() {
   return addOnOrderId ? orderQueue.find(function(o) { return o.id === addOnOrderId; }) : null;
 }
 
+// Tells the waiter app the table has paid, so it frees the table and clears its bill number.
+function markQrOrderPaid(order, method) {
+  if (!order || order.source !== 'qr' || !order.serverId) return;
+  if (!(window.firebaseConfig && typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length)) return;
+  firebase.database().ref('orderStatus/' + order.serverId).update({
+    paid: true,
+    payMethod: method === 'gpay' ? 'gpay' : 'cash',
+    paidAt: firebase.database.ServerValue.TIMESTAMP
+  }).catch(function(error) { console.error('Could not mark QR order paid in Firebase:', error); });
+}
+
 // One tap: record the payment and close the order
 function payOrder(id, method) {
   var order = orderQueue.find(function(o) { return o.id === id; });
@@ -3483,6 +3494,7 @@ function payOrder(id, method) {
   }
   order.payMethod = method;
   persistPendingManualOrders();
+  markQrOrderPaid(order, method);
   completeOrder(id);
   showSuccessToast('Paid by ' + (method === 'gpay' ? 'GPay' : 'Cash'),
     (order.billNo ? 'Bill #' + order.billNo : 'Table ' + order.table) + ' · ₹' + Number(order.amount).toFixed(2));
