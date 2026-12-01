@@ -3239,7 +3239,15 @@ function applyPreBillAmendment(orderId, amendmentId, amendment, order) {
 // reprint retries do not count the items twice.
 function applyAmendmentToBilledQueueRow(orderId, amendmentId, additions) {
   var row = orderQueue.find(function(item) { return item.serverId === orderId; });
-  if (!row) return;
+  if (!row) {
+    // The bill is no longer waiting in this queue (for example it was already paid).
+    // Never add items silently: tell the cashier so the extra amount is collected.
+    var addTotal = additions.reduce(function(sum, item) { return sum + item.total; }, 0);
+    showToast({ type: 'warning', duration: 0, title: 'Items added to a closed bill', message:
+      additions.map(function(it) { return it.name + ' x' + it.qty + (it.orderType === 'Take Away' ? ' (Take Away)' : ''); }).join(', ') +
+      ' \u00B7 \u20B9' + addTotal.toFixed(2) + '. Collect this amount; Bill History has the updated bill.' });
+    return;
+  }
   row.appliedAmendments = Array.isArray(row.appliedAmendments) ? row.appliedAmendments : [];
   if (row.appliedAmendments.indexOf(amendmentId) !== -1) return;
   var alreadyListed = (row.items || []).some(function(item) { return item && item.amendmentId === amendmentId; });

@@ -29,7 +29,7 @@
             "ice": { ".validate": "newData.isString() && newData.val().length <= 20" },
             "sugar": { ".validate": "newData.isString() && newData.val().length <= 20" },
             "size": { ".validate": "newData.isString() && newData.val().length <= 20" },
-            "orderType": { ".validate": "newData.isString() && newData.val().matches(/^(Dine In|Take Away)$/)" },
+            "orderType": { ".validate": "newData.isString() && newData.val().matches(/^(Dine In|Take Away|dine-in|takeaway)$/)" },
             "spec": { ".validate": "newData.isString() && newData.val().length <= 200" },
             "note": { ".validate": "newData.isString() && newData.val().length <= 200" },
             "$other": { ".validate": false }
@@ -50,7 +50,7 @@
               "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120" },
               "price": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
               "qty": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99" },
-              "orderType": { ".validate": "newData.isString() && newData.val().matches(/^(Dine In|Take Away)$/)" },
+              "orderType": { ".validate": "newData.isString() && newData.val().matches(/^(Dine In|Take Away|dine-in|takeaway)$/)" },
               "$other": { ".validate": false }
             }
           },
@@ -58,7 +58,7 @@
           "createdAt": { ".validate": "newData.isNumber()" },
           "billNo": { ".validate": "newData.isString() || newData.isNumber()" },
           "billDate": { ".validate": "newData.isString()" },
-          "orderType": { ".validate": "newData.isString() && newData.val().matches(/^(Dine In|Take Away)$/)" },
+          "orderType": { ".validate": "newData.isString() && newData.val().matches(/^(Dine In|Take Away|dine-in|takeaway)$/)" },
           "status": { ".validate": "newData.val().matches(/^(queued|updated|printed)$/)" },
           "updatedAt": { ".validate": "newData.isNumber()" },
           "printedAt": { ".validate": "newData.isNumber()" },
