@@ -1,4 +1,5 @@
 // Table_Status derivation and the theme-harmonised status palette.
+import { normalizeTable } from './orders.ts';
 import { isClosable } from './progress.ts';
 import type { ProgressRecord, Stage, TableRecord, TableStatus, TableView } from './types.ts';
 
@@ -35,7 +36,7 @@ export function orderStatus(p: ProgressRecord): TableStatus {
  */
 export function deriveTableStatus(t: TableRecord, active: ProgressRecord[]): TableView {
   const mine = active
-    .filter(p => p.table === t.number && !isClosable(p))
+    .filter(p => normalizeTable(p.table) === t.number && !isClosable(p))
     .sort((a, b) => a.createdAt - b.createdAt);
   const primary = mine[0];
   if (!primary) {

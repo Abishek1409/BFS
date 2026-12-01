@@ -1,14 +1,16 @@
-// Staff figure walking SHOP_LAYOUT.staffPath on a closed Catmull-Rom loop (Req 4.3).
+// Staff: a waiter walking SHOP_LAYOUT.staffPath on a closed Catmull-Rom loop (Req 4.3), a juicer
+// behind the juice station who works while any order is preparing, and a cashier at billing.
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
-import { CatmullRomCurve3, MeshStandardMaterial, Vector3, type Group } from 'three';
+import { useMemo, useRef } from 'react';
+import { CatmullRomCurve3, Vector3, type Group } from 'three';
 import { SHOP_LAYOUT } from '../lib/layout.ts';
-import { useMaterials } from './materials.ts';
+import { Person, type Look } from './People.tsx';
 
-const SPEED = 0.6;   // world units per second
+const SPEED = 0.9;   // metres per second, a relaxed walk
+const UNIFORM: Look = { skin: '#a8703f', shirt: '#f4f1ea', pants: '#1f2a36', hair: '#141010' };
+const APRON = '#2f4f4a';
 
-export function StaffFigure({ reduced }: { reduced: boolean }) {
-  const m = useMaterials();
+function Waiter({ reduced }: { reduced: boolean }) {
   const ref = useRef<Group>(null);
   const curve = useMemo(
     () => new CatmullRomCurve3(SHOP_LAYOUT.staffPath.map(([x, y, z]) => new Vector3(x, y, z)), true, 'centripetal'),
@@ -17,38 +19,48 @@ export function StaffFigure({ reduced }: { reduced: boolean }) {
   const length = useMemo(() => curve.getLength(), [curve]);
   const tmp = useMemo(() => ({ p: new Vector3(), t: new Vector3() }), []);
   const dist = useRef(0);
-  const skin = useMemo(() => new MeshStandardMaterial({ color: '#d9a07a', roughness: 0.7 }), []);
-  const shirt = useMemo(() => new MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.8 }), []);
-  useEffect(() => () => { skin.dispose(); shirt.dispose(); }, [skin, shirt]);
 
-  useFrame(({ clock }, dt) => {
+  useFrame((_, dt) => {
     const g = ref.current;
     if (!g) return;
     if (!reduced) dist.current = (dist.current + SPEED * Math.min(dt, 0.1)) % length;
     const u = dist.current / length;
     curve.getPointAt(u, tmp.p);
     curve.getTangentAt(u, tmp.t);
-    const bob = reduced ? 0 : Math.abs(Math.sin(clock.elapsedTime * 7)) * 0.04;
-    g.position.set(tmp.p.x, bob, tmp.p.z);
-    g.rotation.y = Math.atan2(tmp.t.x, tmp.t.z);
+    g.position.set(tmp.p.x, 0, tmp.p.z);
+    // Turn smoothly toward the walking direction.
+    const want = Math.atan2(tmp.t.x, tmp.t.z);
+    let d = want - g.rotation.y;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    g.rotation.y += reduced ? d : d * Math.min(1, dt * 8);
   });
 
   return (
     <group ref={ref}>
-      <mesh position={[0, 0.44, 0]} material={shirt} castShadow>
-        <capsuleGeometry args={[0.16, 0.42, 8, 20]} />
-      </mesh>
-      {/* apron */}
-      <mesh position={[0, 0.4, 0.155]} material={m.counter}>
-        <boxGeometry args={[0.24, 0.34, 0.02]} />
-      </mesh>
-      <mesh position={[0, 0.95, 0]} material={skin} castShadow>
-        <sphereGeometry args={[0.13, 24, 18]} />
-      </mesh>
-      {/* cap */}
-      <mesh position={[0, 1.04, 0]} material={m.counter}>
-        <sphereGeometry args={[0.135, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+      <Person look={UNIFORM} pose="walk" reduced={reduced} apron={APRON} />
+      {/* serving tray in the right hand */}
+      <mesh position={[-0.26, 1.02, 0.28]} castShadow>
+        <cylinderGeometry args={[0.16, 0.16, 0.015, 24]} />
+        <meshStandardMaterial color="#b9bec4" metalness={0.8} roughness={0.3} />
       </mesh>
     </group>
+  );
+}
+
+export function StaffFigure({ reduced, preparing = false }: { reduced: boolean; preparing?: boolean }) {
+  const juice = SHOP_LAYOUT.counters.find(c => c.id === 'juice')!;
+  const billing = SHOP_LAYOUT.counters.find(c => c.id === 'billing')!;
+  return (
+    <>
+      <Waiter reduced={reduced} />
+      {/* juicer stands between the juice counter and the back wall, facing the room */}
+      <group position={[juice.position[0] + 0.6, 0, juice.position[1] - juice.size[1] / 2 - 0.22]}>
+        <Person look={{ ...UNIFORM, skin: '#8d5524' }} pose="work" active={preparing} reduced={reduced} seed={3} apron={APRON} />
+      </group>
+      {/* cashier behind the billing counter, facing the room (-z) */}
+      <group position={[billing.position[0] - 0.5, 0, billing.position[1] + billing.size[1] / 2 + 0.3]} rotation={[0, Math.PI, 0]}>
+        <Person look={{ ...UNIFORM, shirt: '#2f4f4a', skin: '#c68642' }} pose="stand" reduced={reduced} seed={5} />
+      </group>
+    </>
   );
 }

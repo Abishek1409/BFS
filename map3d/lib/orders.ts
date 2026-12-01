@@ -19,6 +19,18 @@ const num = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/**
+ * Canonical table number: "T3", "Table 3", "table-03", "#3" and " 3 " all become "3",
+ * so QR codes printed with a prefix or zero-padding still match the map's tables.
+ * Anything that isn't a plain table number is returned trimmed and unchanged.
+ */
+export function normalizeTable(v: unknown): string {
+  const s = str(v);
+  const m = /^(?:table|tbl|t)?\s*[-#:.]?\s*0*(\d+)$/i.exec(s);
+  if (!m) return s;
+  return m[1] === '' ? '0' : m[1];
+}
+
 /** When the order was placed: `createdAt`, or `timestamp` as written by the waiter app. 0 when missing. */
 export const orderTime = (raw: unknown): number =>
   isObj(raw) ? Math.max(0, typeof raw.createdAt === 'number' ? num(raw.createdAt) : num(raw.timestamp)) : 0;
@@ -26,7 +38,7 @@ export const orderTime = (raw: unknown): number =>
 /** Valid when the record has a non-empty table and a numeric createdAt / timestamp (Req 1.6). */
 export function isValidOrder(raw: unknown): raw is Obj {
   if (!isObj(raw)) return false;
-  return str(raw.table) !== '' && orderTime(raw) > 0;
+  return normalizeTable(raw.table) !== '' && orderTime(raw) > 0;
 }
 
 /** Preference labels, matching the billing page rules (defaults are omitted). */
@@ -75,7 +87,7 @@ export function normalizeOrder(raw: unknown): NormalizedOrder | null {
   const total = num(raw.total) || items.reduce((s, i) => s + i.total, 0);
   return {
     orderNo: str(raw.orderNo),
-    table: str(raw.table),
+    table: normalizeTable(raw.table),
     total,
     createdAt: orderTime(raw),
     status: str(raw.status),

@@ -13,11 +13,19 @@ export function Walls() {
         const rot = -Math.atan2(z2 - z1, x2 - x1);
         const cx = (x1 + x2) / 2;
         const cz = (z1 + z2) / 2;
-        const lamps = Math.max(1, Math.floor(len / 3.5));
+        // The tall back wall carries shelves and the menu board instead of sconces.
+        const lamps = w.height > 2 ? 0 : Math.max(1, Math.floor(len / 3.5));
         return (
           <group key={i} position={[cx, 0, cz]} rotation={[0, rot, 0]}>
             <mesh position={[0, w.height / 2, 0]} material={m.wall} castShadow receiveShadow>
               <boxGeometry args={[len, w.height, w.thickness]} />
+            </mesh>
+            {/* wainscot panelling on the lower part of the wall */}
+            <mesh position={[0, 0.5, 0]} material={m.wainscot} receiveShadow>
+              <boxGeometry args={[len - 0.02, 0.84, w.thickness + 0.02]} />
+            </mesh>
+            <mesh position={[0, 0.93, 0]} material={m.woodDark}>
+              <boxGeometry args={[len - 0.02, 0.04, w.thickness + 0.05]} />
             </mesh>
             <mesh position={[0, 0.09, 0]} material={m.baseboard}>
               <boxGeometry args={[len, 0.18, w.thickness + 0.04]} />

@@ -56,7 +56,8 @@ const tables: TableSlot[] = SEATS.map((seats, i) => {
 
 const hw = FLOOR_W / 2;
 const hd = FLOOR_D / 2;
-const WALL_H = 1.6;
+const WALL_H = 1.6;        // side walls stay low so the camera sees in (cutaway)
+const BACK_WALL_H = 2.7;   // full-height back wall carries the menu board and shelves
 const WALL_T = 0.2;
 
 export const SHOP_LAYOUT: ShopLayout = {
@@ -67,9 +68,9 @@ export const SHOP_LAYOUT: ShopLayout = {
     { id: 'juice', label: 'Juice station', position: [-4.5, -4], size: [4, 1], height: 1 },
     { id: 'snack', label: 'Snack counter', position: [4.5, -4], size: [4, 1], height: 1 },
   ],
-  // Back and side walls; front left open as the entrance.
+  // Back and side walls; the front is a glass storefront (Decor) with the entrance.
   walls: [
-    { from: [-hw, -hd], to: [hw, -hd], height: WALL_H, thickness: WALL_T },
+    { from: [-hw, -hd], to: [hw, -hd], height: BACK_WALL_H, thickness: WALL_T },
     { from: [-hw, -hd], to: [-hw, hd], height: WALL_H, thickness: WALL_T },
     { from: [hw, -hd], to: [hw, hd], height: WALL_H, thickness: WALL_T },
   ],

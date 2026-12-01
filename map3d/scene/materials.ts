@@ -13,6 +13,7 @@ export interface SceneMaterials {
   floor: MeshStandardMaterial;
   rug: MeshStandardMaterial;
   wall: MeshStandardMaterial;
+  wainscot: MeshStandardMaterial;
   baseboard: MeshStandardMaterial;
   wood: MeshStandardMaterial;
   woodDark: MeshStandardMaterial;
@@ -83,9 +84,10 @@ export function createMaterials(theme: SceneTheme): SceneMaterials {
 
   return {
     instanced: std('#ffffff', { roughness: 0.55 }),
-    floor: std(planks ? '#ffffff' : '#8a5a36', { map: planks, roughness: 0.55 }),
-    rug: std('#3b2f4a', { roughness: 0.95 }),
+    floor: std(planks ? '#ffffff' : '#8a5a36', { map: planks, bumpMap: planks, bumpScale: 1.5, roughness: 0.5 }),
+    rug: std('#5b3a2a', { roughness: 0.95 }),
     wall: std('#efe3cf', { roughness: 0.9 }),
+    wainscot: std('#6b4a32', { roughness: 0.55 }),
     baseboard: std('#5a3a24', { roughness: 0.6 }),
     wood: std('#a8693c', { roughness: 0.45 }),
     woodDark: std('#4a2e1c', { roughness: 0.5 }),

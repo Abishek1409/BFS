@@ -9,7 +9,8 @@ import { diffToEvents, errorEvent, pushEvents, updatePulses, PULSE_MS } from './
 import { PATHS, runTxn } from './firebase.ts';
 import type { Database, DataSnapshot, EventType, Reference, SnapshotCb } from './firebase.ts';
 import { defaultTableRecords, findTable } from './layout.ts';
-import { asProgress, isClosable, withStage } from './progress.ts';
+import { isValidOrder } from './orders.ts';
+import { asProgress, createFrom, isClosable, withStage } from './progress.ts';
 import { deriveTableStatus } from './status.ts';
 import type { BillRecord, LiveSnapshot, MapEvent, ProgressRecord, Pulse, Stage, TableRecord } from './types.ts';
 
@@ -79,6 +80,12 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
 
   // Server state
   let progress = new Map<string, ProgressRecord>();
+  // Raw QR / waiter orders. The recorder copies them into `progress`, but until it has
+  // (or when its write is blocked) they are shown from here as `placed`, so a new order
+  // appears on the map immediately instead of waiting on another tab's write.
+  let rawOrders = new Map<string, ProgressRecord>();
+  let ordersReady = db === null;
+  let lastActive: ProgressRecord[] | null = null;     // last diffed active set (events)
   let tableRecords: TableRecord[] = defaultTableRecords();
   const history = new Map<string, ProgressRecord>();       // today's closed records
   let connected = false;
@@ -101,22 +108,31 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
   let disposed = false;
   let snapshot: LiveSnapshot = build();
 
-  function build(): LiveSnapshot {
-    const t = now();
+  /** Active orders: progress records (with optimistic stages) plus raw orders not recorded yet. */
+  function activeOrders(): ProgressRecord[] {
     const orders: ProgressRecord[] = [];
     for (const p of progress.values()) {
       const o = stageOverlay.get(p.orderId);
       const eff = o ? withStage(p, o.stage, o.at) : p;
       if (!isClosable(eff)) orders.push(eff);
     }
+    for (const [id, p] of rawOrders) {
+      if (!progress.has(id) && !history.has(id)) orders.push(p);
+    }
     orders.sort((a, b) => a.createdAt - b.createdAt);
+    return orders;
+  }
+
+  function build(): LiveSnapshot {
+    const t = now();
+    const orders = activeOrders();
     const tables = tableRecords.map(r => {
       const occ = occupiedOverlay.get(r.number);
       return deriveTableStatus(occ === undefined ? r : { ...r, occupied: occ }, orders);
     });
     return {
       connected,
-      ready: progressReady && tablesReady,
+      ready: progressReady && tablesReady && ordersReady,
       orders,
       tables,
       counters: {
@@ -137,6 +153,12 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
     queueMicrotask(() => {
       scheduled = false;
       if (disposed) return;
+      // New order / stage / paid events from the merged active set, once the first data is in.
+      if (progressReady && ordersReady) {
+        const next = activeOrders();
+        if (lastActive) addEvents(diffToEvents(lastActive, next, now()));
+        lastActive = next;
+      }
       snapshot = build();
       for (const cb of [...listeners]) cb();
     });
@@ -159,7 +181,7 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
     }
   }
 
-  const tableOf = (orderId: string) => progress.get(orderId)?.table ?? '';
+  const tableOf = (orderId: string) => (progress.get(orderId) ?? rawOrders.get(orderId))?.table ?? '';
   const fail = (table: string, err: unknown) => {
     if (err) log(`write failed for table ${table}`, err);
     const text = !db
@@ -178,7 +200,6 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
 
   function onProgress(snap: DataSnapshot): void {
     const next = parseRecords(snap.val());
-    const added = progressReady ? diffToEvents([...progress.values()], [...next.values()], now()) : [];
     // Records leaving `progress` were closed into today's history (avg prep keeps them).
     for (const [id, p] of progress) if (!next.has(id)) history.set(id, p);
     // Drop overlays the server has caught up with, or whose record is gone.
@@ -188,7 +209,22 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
     }
     progress = next;
     progressReady = true;
-    addEvents(added);
+    schedule();
+  }
+
+  function onOrders(snap: DataSnapshot): void {
+    const v = snap.val();
+    const next = new Map<string, ProgressRecord>();
+    if (isObj(v)) {
+      for (const [id, raw] of Object.entries(v)) {
+        // Served or billed orders are finished at the counter; the recorder owns them.
+        if (!isValidOrder(raw) || raw.status === 'served' || raw.status === 'billed') continue;
+        const p = createFrom(id, raw, now());
+        if (p) next.set(id, { ...p, placedAt: p.createdAt, updatedAt: p.createdAt });
+      }
+    }
+    rawOrders = next;
+    ordersReady = true;
     schedule();
   }
 
@@ -205,11 +241,14 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
   if (db) {
     try {
       // A denied read must not leave the map stuck loading: fall back to defaults.
-      const unblock = (which: 'progress' | 'tables') => () => {
-        if (which === 'progress') progressReady = true; else tablesReady = true;
+      const unblock = (which: 'progress' | 'tables' | 'orders') => () => {
+        if (which === 'progress') progressReady = true;
+        else if (which === 'tables') tablesReady = true;
+        else ordersReady = true;
         schedule();
       };
       listen(db.ref(PATHS.progress), 'value', onProgress, unblock('progress'));
+      listen(db.ref(PATHS.orders), 'value', onOrders, unblock('orders'));
       listen(db.ref(PATHS.tables), 'value', onTables, unblock('tables'));
       listen(db.ref(PATHS.connected), 'value', snap => { connected = snap.val() === true; schedule(); });
       db.ref(PATHS.history(historyDate(today))).once('value').then(snap => {
@@ -218,7 +257,7 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
       }).catch(err => log('history read failed', err));
     } catch (err) {
       log('store subscriptions failed', err);
-      progressReady = tablesReady = true;
+      progressReady = tablesReady = ordersReady = true;
     }
   }
 
@@ -266,14 +305,18 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
 
     async setStage(orderId, s) {
       const table = tableOf(orderId);
-      const current = progress.get(orderId);
+      // An order the recorder hasn't copied yet is created here from its raw order.
+      const current = progress.get(orderId) ?? rawOrders.get(orderId);
       if (!db || !current) return fail(table, null);
       const prev = stageOverlay.get(orderId);
       stageOverlay.set(orderId, { stage: s, at: now() });
       schedule();
       try {
         const res = await runTxn(db, PATHS.progressItem(orderId), raw => {
-          if (raw == null) return raw;                 // closed meanwhile: nothing to update
+          if (raw == null) {
+            // Not recorded yet: create it at the new stage. Closed meanwhile: nothing to update.
+            return progress.has(orderId) || history.has(orderId) ? raw : withStage(current, s, now());
+          }
           const p = asProgress(orderId, raw);
           return p ? withStage(p, s, now()) : undefined;
         });

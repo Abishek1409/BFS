@@ -60,7 +60,7 @@ function ShopContents({ store, reduced }: { store: LiveStore; reduced: boolean }
       <BillingCounter />
       <JuiceStation pouring={preparing} reduced={reduced} />
       <SnackCounter reduced={reduced} />
-      <StaffFigure reduced={reduced} />
+      <StaffFigure reduced={reduced} preparing={preparing} />
       {SHOP_LAYOUT.tables.map(slot => {
         const view = byNumber.get(slot.number);
         if (!view) return null;

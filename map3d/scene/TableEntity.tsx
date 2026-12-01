@@ -12,6 +12,7 @@ import { useMaterials } from './materials.ts';
 import { OrderPulse } from './OrderPulse.tsx';
 import { SelectionRing } from './SelectionRing.tsx';
 import { StatusMarker } from './StatusMarker.tsx';
+import { TableSetting } from './TableSetting.tsx';
 import { Tooltip } from './Tooltip.tsx';
 
 const TOP_Y = 0.75;
@@ -51,7 +52,7 @@ export function TableEntity({ slot, view, selected, pulseAt, reduced, onSelect }
     inlay.emissive.copy(inlay.color);
     glow.color.lerp(target, k);
     const breathe = active && !reduced ? 0.1 * Math.sin(clock.elapsedTime * 2.5) : 0;
-    glow.opacity += ((active ? 0.45 : 0.12) + breathe - glow.opacity) * k;
+    glow.opacity += ((active ? 0.32 : 0.06) + breathe * 0.6 - glow.opacity) * k;
     const g = group.current;
     if (g) {
       const lift = hovered ? HOVER_LIFT : 0;
@@ -105,6 +106,7 @@ export function TableEntity({ slot, view, selected, pulseAt, reduced, onSelect }
           <sphereGeometry args={[0.045, 12, 10]} />
         </mesh>
       </group>
+      <TableSetting slot={slot} view={view} reduced={reduced} />
       {selected && <SelectionRing radius={radius} reduced={reduced} />}
       {pulseAt !== null && <OrderPulse key={pulseAt} at={pulseAt} radius={radius} />}
       <StatusMarker t={view} label={slot.label} height={TOP_Y + 0.9} />
