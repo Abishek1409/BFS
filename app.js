@@ -3086,6 +3086,14 @@ function verifyQrItemPrice(item) {
   return { price: price, qty: quantity, total: price * quantity, priceUnverified: false, emoji: menuItem.emoji };
 }
 
+// QR orders may say "dine-in" / "takeaway"; bills use "Dine In" / "Take Away".
+function normalizeOrderType(value) {
+  var v = String(value || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (v === 'takeaway' || v === 'parcel') return 'Take Away';
+  if (v === 'dinein') return 'Dine In';
+  return null;
+}
+
 function addQrOrder(order, orderId) {
   if (!order || !orderId || orderQueue.some(function(item) { return item.serverId === orderId; })) return;
   var orderItems = (order.items || []).map(function(item) {
@@ -3104,7 +3112,7 @@ function addQrOrder(order, orderId) {
       sugar: item.sugar,
       size: item.size,
       note: item.note,
-      orderType: item.orderType || order.orderType || 'Dine In',
+      orderType: normalizeOrderType(item.orderType) || normalizeOrderType(order.orderType) || 'Dine In',
       spec: item.spec || 'Standard'
     };
   });
@@ -3162,7 +3170,7 @@ function getAmendmentItems(items, amendmentId, orderType) {
       emoji: normalized.emoji || '🍹',
       uid: Date.now() + Math.random(),
       amendmentId: amendmentId,
-      orderType: normalized.orderType || orderType || 'Dine In',
+      orderType: normalizeOrderType(normalized.orderType) || normalizeOrderType(orderType) || 'Dine In',
       spec: parts.join(', ') || 'Standard'
     });
   });

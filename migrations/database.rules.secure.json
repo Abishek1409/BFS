@@ -50,6 +50,7 @@
               "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120" },
               "price": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
               "qty": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99" },
+              "orderType": { ".validate": "newData.isString() && newData.val().matches(/^(Dine In|Take Away)$/)" },
               "$other": { ".validate": false }
             }
           },
