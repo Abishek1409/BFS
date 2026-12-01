@@ -197,19 +197,22 @@ function formatLineWithTotal(itemName, qty, price, total) {
  * @param {Object} item - Bill item
  * @returns {Array<string>} Array of lines (main line + spec line if applicable)
  */
-function formatItemRow(item) {
+function formatItemRow(item, showOrderType) {
   const lines = [];
   
   // Main item line with pricing
   const mainLine = formatLineWithTotal(item.name, item.qty, item.price, item.total);
   lines.push(mainLine);
   
-  // Build specification line
+  // Build specification line (preference code first, e.g. "II")
   const specs = [];
+  const prefCode = getPreferenceSymbol(item);
+  if (prefCode) specs.push(prefCode);
   if (item.ice) specs.push(item.ice);
   if (item.sugar) specs.push(item.sugar);
   if (item.size) specs.push(item.size);
   if (item.note && item.note.trim() !== '') specs.push(item.note);
+  if (showOrderType && item.orderType) specs.push(item.orderType);
   
   // Add spec line if there are specifications
   if (specs.length > 0) {
@@ -541,8 +544,10 @@ function generateCustomerReceipt(billData) {
   addLF();
   
   // === ITEMS ===
+  // Show Dine In / Take Away per item only when the bill mixes both
+  const mixedTypes = new Set(billData.items.map(i => i.orderType).filter(Boolean)).size > 1;
   billData.items.forEach(item => {
-    const itemLines = formatItemRow(item);
+    const itemLines = formatItemRow(item, mixedTypes);
     itemLines.forEach(line => {
       addText(line);
       addLF();

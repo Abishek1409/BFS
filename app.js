@@ -1324,8 +1324,9 @@ function renderBill() {
     if (item.sugar && item.sugar !== 'Normal Sugar') parts.push(item.sugar);
     if (item.size  && item.size  !== 'Regular')      parts.push(item.size);
     if (item.note) parts.push(item.note);
-    if (item.orderType === 'Take Away') parts.push('Take Away');
-    const spec = parts.length ? parts.map(escMenu).join(' &middot; ') : 'Standard';
+    parts.push(item.orderType || 'Dine In');
+    const prefCode = (item.ice || item.sugar) && typeof getPreferenceSymbol === 'function' ? getPreferenceSymbol(item) : '';
+    const spec = (prefCode ? '<b>' + escMenu(prefCode) + '</b> &middot; ' : '') + parts.map(escMenu).join(' &middot; ');
     return `
       <div class="bill-item">
         <div class="bill-item-info">
@@ -3330,24 +3331,47 @@ async function applyBilledOrderAmendmentOnce(orderId, amendmentId, amendment, or
   }
 }
 
-function normalizeQrItemPreferences(item) {
-  var source = item.spec || '';
-  var nameMatch = String(item.name || '').match(/\(([^)]*)\)\s*$/);
-  if (nameMatch && (!source || source === 'Standard')) source = nameMatch[1];
-  var preferenceText = String(source);
-  var normalized = Object.assign({}, item);
+// QR site codes (added to the item name, e.g. "Orange Juice (II)"):
+// no code = with ice + with sugar, I = without ice, II = without sugar, III = without both.
+var QR_PREF_CODES = {
+  'I':   { ice: 'Without Ice', sugar: 'Normal Sugar' },
+  'II':  { ice: 'With Ice',    sugar: 'No Sugar' },
+  'III': { ice: 'Without Ice', sugar: 'No Sugar' }
+};
 
+function normalizeQrItemPreferences(item) {
+  var normalized = Object.assign({}, item);
+  var fullName = String(item.name || '');
+
+  // A customer note comes after " — " (e.g. "Orange Juice (II) — less ice")
+  var noteSplit = fullName.split(/\s+[\u2014\u2013]\s+/);
+  var namePart = noteSplit[0];
+  var qrNote = noteSplit.length > 1 ? noteSplit.slice(1).join(' \u2014 ').trim() : '';
+
+  var source = item.spec || '';
+  var nameMatch = namePart.match(/\(([^)]*)\)\s*$/);
+  if (nameMatch && (!source || source === 'Standard')) source = nameMatch[1];
+  var preferenceText = String(source).trim();
+  var code = QR_PREF_CODES[preferenceText.toUpperCase()];
+
+  if (code) {
+    if (normalized.ice == null) normalized.ice = code.ice;
+    if (normalized.sugar == null) normalized.sugar = code.sugar;
+  }
   if (normalized.ice == null) {
-    if (/without ice/i.test(preferenceText)) normalized.ice = 'Without Ice';
+    if (/without ice|no ice/i.test(preferenceText)) normalized.ice = 'Without Ice';
     else if (/with ice/i.test(preferenceText)) normalized.ice = 'With Ice';
   }
   if (normalized.sugar == null) {
-    if (/no sugar/i.test(preferenceText)) normalized.sugar = 'No Sugar';
+    if (/no sugar|without sugar/i.test(preferenceText)) normalized.sugar = 'No Sugar';
     else if (/less sugar/i.test(preferenceText)) normalized.sugar = 'Less Sugar';
     else if (/normal sugar|\bnormal\b|with sugar/i.test(preferenceText)) normalized.sugar = 'Normal Sugar';
   }
   if (normalized.size == null && /large/i.test(preferenceText)) normalized.size = 'Large';
-  if (!normalized.baseName && nameMatch) normalized.name = String(item.name).replace(/\s*\([^)]*\)\s*$/, '');
+  if (!normalized.baseName && (nameMatch || qrNote)) {
+    normalized.name = namePart.replace(/\s*\([^)]*\)\s*$/, '');
+  }
+  if (qrNote && !normalized.note) normalized.note = qrNote;
   return normalized;
 }
 
