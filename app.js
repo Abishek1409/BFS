@@ -396,7 +396,8 @@ function showToast(options) {
     title,
     message,
     duration = 3000,
-    actions = []
+    actions = [],
+    hint
   } = options;
 
   const container = document.getElementById('toastContainer');
@@ -430,6 +431,7 @@ function showToast(options) {
     <div class="toast-content">
       <div class="toast-title">${escMenu(title)}</div>
       ${message ? `<div class="toast-message">${escMenu(message)}</div>` : ''}
+      ${hint ? `<div class="toast-hint">${escMenu(hint)}</div>` : ''}
       ${actionsHTML}
     </div>
     <button class="toast-close" aria-label="Close">×</button>
@@ -2921,17 +2923,18 @@ function notifyNewQrOrder(order, serverId) {
   playOrderChime();
   var table = order && order.table != null ? order.table : '?';
   var items = (order && order.items) || [];
+  // showToast escapes the title and message itself, so pass plain text here (no HTML tags).
   var summary = items.slice(0, 3).map(function(it) {
-    return escapeQueueText((it.name || 'Item') + ' x' + (Number(it.qty) || 1));
+    return (it.name || 'Item') + ' x' + (Number(it.qty) || 1);
   }).join(', ') + (items.length > 3 ? ' +' + (items.length - 3) + ' more' : '');
   var total = Number(order && (order.total || order.amount || order.grandTotal)) || 0;
   var soundLocked = !orderChimeCtx || orderChimeCtx.state !== 'running';
 
   showToast({
     type: 'info',
-    title: '🔔 New order · Table ' + escapeQueueText(table),
-    message: summary + (total ? ' · ₹' + total.toFixed(2) : '') +
-      (soundLocked ? '<br><small>Click anywhere on the page once to enable the alert sound.</small>' : ''),
+    title: '🔔 New order · Table ' + table,
+    message: summary + (total ? ' · ₹' + total.toFixed(2) : ''),
+    hint: soundLocked ? 'Click anywhere on the page once to enable the alert sound.' : '',
     duration: 0, // stays until the cashier acts on it
     actions: [
       { label: 'Load & Print', primary: true, onClick: function() { loadQrOrder(serverId); } },
@@ -3137,7 +3140,7 @@ function updateQrOrder(orderId, order) {
   renderQueue();
 }
 
-function getAmendmentItems(items, amendmentId) {
+function getAmendmentItems(items, amendmentId, orderType) {
   if (!Array.isArray(items)) return [];
   return items.filter(function(item) {
     return item && typeof item.name === 'string' && Number.isFinite(Number(item.price)) && Number(item.price) >= 0;
@@ -3158,7 +3161,7 @@ function getAmendmentItems(items, amendmentId) {
       emoji: normalized.emoji || '🍹',
       uid: Date.now() + Math.random(),
       amendmentId: amendmentId,
-      orderType: normalized.orderType || 'Dine In',
+      orderType: normalized.orderType || orderType || 'Dine In',
       spec: parts.join(', ') || 'Standard'
     });
   });
@@ -3204,7 +3207,7 @@ function applyPreBillAmendment(orderId, amendmentId, amendment, order) {
   row.appliedAmendments = Array.isArray(row.appliedAmendments) ? row.appliedAmendments : [];
   if (row.appliedAmendments.indexOf(amendmentId) !== -1) return;
 
-  var additions = getAmendmentItems(amendment.items, amendmentId);
+  var additions = getAmendmentItems(amendment.items, amendmentId, amendment.orderType);
   if (!additions.length) throw new Error('The order update contains no valid items.');
   row.items = row.items.concat(additions);
   row.amount += additions.reduce(function(sum, item) { return sum + item.total; }, 0);
@@ -3256,7 +3259,7 @@ async function applyBilledOrderAmendmentOnce(orderId, amendmentId, amendment, or
     throw new Error('Bill history is unavailable on this device.');
   }
 
-  var additions = getAmendmentItems(amendment.items, amendmentId);
+  var additions = getAmendmentItems(amendment.items, amendmentId, amendment.orderType);
   if (!additions.length) throw new Error('The order update contains no valid items.');
 
   var billDate = orderStatus.billDate || amendment.billDate ||

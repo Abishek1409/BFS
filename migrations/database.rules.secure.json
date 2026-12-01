@@ -57,6 +57,7 @@
           "createdAt": { ".validate": "newData.isNumber()" },
           "billNo": { ".validate": "newData.isString() || newData.isNumber()" },
           "billDate": { ".validate": "newData.isString()" },
+          "orderType": { ".validate": "newData.isString() && newData.val().matches(/^(Dine In|Take Away)$/)" },
           "status": { ".validate": "newData.val().matches(/^(queued|updated|printed)$/)" },
           "updatedAt": { ".validate": "newData.isNumber()" },
           "printedAt": { ".validate": "newData.isNumber()" },

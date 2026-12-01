@@ -406,21 +406,23 @@ function computeTable(order) {
 }
 
 function expectedToastOptions(env, order, serverId) {
-  const escape = env.escapeQueueText;
+  // showToast escapes title and message itself, so notifyNewQrOrder passes plain text
+  // and puts the sound hint in its own field (no raw HTML that would show as text).
   const table = computeTable(order);
   const items = (order && order.items) || [];
   const summary = items.slice(0, 3).map(function (it) {
-    return escape((it.name || 'Item') + ' x' + (Number(it.qty) || 1));
+    return (it.name || 'Item') + ' x' + (Number(it.qty) || 1);
   }).join(', ') + (items.length > 3 ? ' +' + (items.length - 3) + ' more' : '');
   const total = Number(order && (order.total || order.amount || order.grandTotal)) || 0;
   const soundLocked = !env.sandbox.orderChimeCtx || env.sandbox.orderChimeCtx.state !== 'running';
-  const title = '🔔 New order · Table ' + escape(table);
-  const message = summary + (total ? ' · ₹' + total.toFixed(2) : '') +
-    (soundLocked ? '<br><small>Click anywhere on the page once to enable the alert sound.</small>' : '');
+  const title = '🔔 New order · Table ' + table;
+  const message = summary + (total ? ' · ₹' + total.toFixed(2) : '');
+  const hint = soundLocked ? 'Click anywhere on the page once to enable the alert sound.' : '';
   return {
     type: 'info',
     title: title,
     message: message,
+    hint: hint,
     duration: 0,
     actions: [
       { label: 'Load & Print', primary: true },
@@ -526,7 +528,9 @@ test('2.2 — Toast Content Preservation: title/summary/total/buttons identical 
 
     assert.equal(actual.type, expected.type, `iter ${iter}: toast type should be 'info'`);
     assert.equal(actual.title, expected.title, `iter ${iter}: toast title mismatch (table=${JSON.stringify(order && order.table)})`);
-    assert.equal(actual.message, expected.message, `iter ${iter}: toast message (summary/total/hint) mismatch`);
+    assert.equal(actual.message, expected.message, `iter ${iter}: toast message (summary/total) mismatch`);
+    assert.equal(actual.hint, expected.hint, `iter ${iter}: toast sound hint mismatch`);
+    assert.ok(actual.message.indexOf("<br><small>") === -1, `iter ${iter}: toast message must not carry the raw hint markup`);
     assert.equal(actual.duration, expected.duration, `iter ${iter}: toast should be sticky (duration 0)`);
     assert.ok(Array.isArray(actual.actions), `iter ${iter}: toast should have actions`);
     assert.equal(actual.actions.length, 2, `iter ${iter}: toast should have exactly 2 action buttons`);

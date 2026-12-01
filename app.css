@@ -838,6 +838,9 @@
     .toast-message {
       font-size: .78rem; color: var(--muted); line-height: 1.4;
     }
+    .toast-hint {
+      font-size: .7rem; color: var(--muted); line-height: 1.35; opacity: .85;
+    }
     .toast-actions {
       display: flex; gap: 8px; margin-top: 6px;
     }
