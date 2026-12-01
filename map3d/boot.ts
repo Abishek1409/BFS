@@ -79,9 +79,16 @@ async function open(view?: ViewMode): Promise<void> {
   try {
     if (app && host) return;                          // already open
     // Secured rules: the map needs the shop account. Ask for it instead of opening with errors.
-    const fb = (globalThis as { firebase?: { apps?: unknown[]; auth?: () => { currentUser: { isAnonymous: boolean } | null } } }).firebase;
+    // Firebase restores the saved sign-in a moment after the page loads, so wait for its
+    // first answer instead of asking for the password again on every visit.
+    type User = { isAnonymous: boolean } | null;
+    type Auth = { currentUser: User; onAuthStateChanged(cb: (u: User) => void): () => void };
+    const fb = (globalThis as { firebase?: { apps?: unknown[]; auth?: () => Auth } }).firebase;
     const shop = (window as { ShopAuth?: { showLogin(): void } }).ShopAuth;
-    const user = fb?.apps?.length && fb.auth ? fb.auth().currentUser : null;
+    const auth = fb?.apps?.length && fb.auth ? fb.auth() : null;
+    const user: User = auth
+      ? await new Promise<User>(resolve => { const off = auth.onAuthStateChanged(u => { off(); resolve(u); }); })
+      : null;
     if (shop && getDb() && (!user || user.isAnonymous)) { shop.showLogin(); return; }
     const saved = readViewMode();
     const mode: ViewMode = view ?? (saved === 'closed' ? 'balanced' : saved);

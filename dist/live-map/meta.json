@@ -6816,7 +6816,7 @@
       "format": "esm"
     },
     "map3d/boot.ts": {
-      "bytes": 5780,
+      "bytes": 6190,
       "imports": [
         {
           "path": "map3d/lib/firebase.ts",
@@ -6866,10 +6866,10 @@
           "bytesInOutput": 2103
         },
         "map3d/boot.ts": {
-          "bytesInOutput": 2320
+          "bytesInOutput": 2383
         }
       },
-      "bytes": 4623
+      "bytes": 4681
     },
     "dist/live-map/app.js": {
       "imports": [

@@ -4006,9 +4006,10 @@ function openLiveMapPage() {
   var tries = 0;
   (function wait() {
     if (window.BFSLiveMap) {
-      window.BFSLiveMap.open(); // asks for the shop sign-in first when needed
-      // Open as soon as the shop sign-in completes (open() is a no-op if already open)
+      // Wait for the saved shop sign-in to be restored before opening. ShopAuth shows the
+      // sign-in box only if this computer is really signed out.
       if (window.ShopAuth && window.firebaseConfig) ShopAuth.whenShop(function () { window.BFSLiveMap.open(); });
+      else window.BFSLiveMap.open();
       return;
     }
     if (++tries < 100) setTimeout(wait, 50);

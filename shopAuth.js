@@ -89,7 +89,13 @@
     var a = auth();
     if (!a) return;
     a.onAuthStateChanged(function (user) {
-      if (user && !user.isAnonymous) { flush(user); return; }
+      if (user && !user.isAnonymous) {
+        // Signed in (or the saved sign-in was restored): the sign-in box is no longer needed.
+        var box = document.getElementById('shopLoginOverlay');
+        if (box) box.remove();
+        flush(user);
+        return;
+      }
       if (user && user.isAnonymous) { a.signOut(); return; } // billing page must use the shop account
       shopReady = false;
       var start = function () { showLogin(a); };
