@@ -20,13 +20,13 @@ function OrderCard({ t, label }: { t: TableView; label: string }) {
       <div className="lm-card-head">
         <span className="lm-dot" />
         <b>{label}</b>
-        <span className="lm-card-status">{STATUS_META[t.status].label}</span>
+        <span className="lm-card-status">{t.status === 'needs_bill' && o.billNo ? 'Waiting for payment' : STATUS_META[t.status].label}</span>
         {/* An open order locks the table until the counter takes payment. */}
         <span className="lm-lock" title="Locked until paid">🔒</span>
       </div>
       <ul className="lm-card-items">
         {shown.map((it, i) => (
-          <li key={i}><span>{it.emoji ? `${it.emoji} ` : ''}{it.name}</span><span>× {it.qty}</span></li>
+          <li key={i}><span>{it.emoji ? `${it.emoji} ` : ''}{it.name}{it.takeaway ? ' 🛍' : ''}</span><span>× {it.qty}</span></li>
         ))}
         {more > 0 && <li className="lm-card-more">+{more} more item{more === 1 ? '' : 's'}</li>}
       </ul>

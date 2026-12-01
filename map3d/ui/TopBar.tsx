@@ -31,8 +31,10 @@ export function TopBar() {
   const ready = useLiveStore(store, sel.ready);
   const flash = useFlash(useLiveStore(store, lastNewAt));
   const avg = counters.avgPrepMin;
+  const notice = useLiveStore(store, sel.notice);
 
   return (
+    <>
     <header className="lm-panel lm-topbar" aria-label="Live Map status">
       <div className="lm-tb-brand">
         <span className="lm-brand">Live Floor</span>
@@ -70,5 +72,7 @@ export function TopBar() {
         <button type="button" className="lm-btn lm-btn-icon" onClick={() => setView('closed')} aria-label="Close Live Map">✕</button>
       </div>
     </header>
+    {notice && <div className="lm-panel lm-notice" role="alert">⚠️ {notice}</div>}
+    </>
   );
 }

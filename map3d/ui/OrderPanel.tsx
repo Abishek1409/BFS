@@ -62,7 +62,7 @@ export function OrderPanel({ table }: { table: string }) {
           <ul className="lm-items" aria-label="Items">
             {o.items.map((it, i) => (
               <li key={i} className="lm-item">
-                <span>{it.emoji ? `${it.emoji} ` : ''}{it.name} × {it.qty}</span>
+                <span>{it.emoji ? `${it.emoji} ` : ''}{it.name} × {it.qty}{it.takeaway && <span className="lm-badge lm-badge-ta">🛍 Takeaway</span>}</span>
                 <span className="lm-right">{money(it.total)}</span>
                 {it.prefs.length > 0 && <span className="lm-item-prefs">{it.prefs.join(' · ')}</span>}
               </li>
@@ -70,14 +70,14 @@ export function OrderPanel({ table }: { table: string }) {
           </ul>
           <div className="lm-total"><span>Total</span><span>{money(o.total)}</span></div>
 
-          <div className="lm-stages" role="group" aria-label="Order stage">
+          {!o.fromQueue && <div className="lm-stages" role="group" aria-label="Order stage">
             {STAGES.map(s => (
               <button key={s.stage} type="button" className="lm-btn" aria-pressed={o.stage === s.stage}
                 onClick={() => o.stage !== s.stage && void store.setStage(o.orderId, s.stage)}>
                 {s.label}
               </button>
             ))}
-          </div>
+          </div>}
 
           <div className="lm-row">
             {o.paid ? (

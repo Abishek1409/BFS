@@ -30,13 +30,39 @@ function drinkColor(name: string): string | null {
   return '#f2c14e';
 }
 
+type Serving = { drink: string | null; takeaway: boolean };
+
 /** One entry per unit ordered (qty expanded), capped so the table stays readable. */
-function servings(items: OrderItem[]): Array<{ drink: string | null }> {
-  const out: Array<{ drink: string | null }> = [];
+function servings(items: OrderItem[]): Serving[] {
+  const out: Serving[] = [];
   for (const it of items) {
-    for (let q = 0; q < Math.max(1, it.qty) && out.length < MAX_GLASSES; q++) out.push({ drink: drinkColor(it.name) });
+    for (let q = 0; q < Math.max(1, it.qty) && out.length < MAX_GLASSES; q++) {
+      out.push({ drink: drinkColor(it.name), takeaway: it.takeaway === true });
+    }
   }
   return out;
+}
+
+/** Takeaway: a brown paper bag with a sealed, folded top and a BFS sticker. */
+function PaperBag({ x, z }: { x: number; z: number }) {
+  const mats = useMemo(() => ({
+    paper: new MeshStandardMaterial({ color: '#b98a55', roughness: 0.95 }),
+    sticker: new MeshStandardMaterial({ color: '#c9972f', roughness: 0.5, metalness: 0.2 }),
+  }), []);
+  useEffect(() => () => { mats.paper.dispose(); mats.sticker.dispose(); }, [mats]);
+  return (
+    <group position={[x, TOP_Y, z]} rotation={[0, x * 3, 0]}>
+      <mesh position={[0, 0.085, 0]} material={mats.paper} castShadow>
+        <boxGeometry args={[0.11, 0.17, 0.07]} />
+      </mesh>
+      <mesh position={[0, 0.182, 0]} material={mats.paper} castShadow>
+        <boxGeometry args={[0.115, 0.025, 0.02]} />
+      </mesh>
+      <mesh position={[0, 0.12, 0.036]} material={mats.sticker}>
+        <circleGeometry args={[0.022, 16]} />
+      </mesh>
+    </group>
+  );
 }
 
 function TentCard({ text }: { text: string }) {
@@ -131,6 +157,7 @@ export function TableSetting({ slot, view, reduced }: { slot: TableSlot; view: T
         const a = (i / Math.max(list.length, 1)) * Math.PI * 2 + Math.PI / 4;
         const x = Math.sin(a) * 0.36;
         const z = -Math.cos(a) * 0.36;
+        if (s.takeaway) return <PaperBag key={i} x={x} z={z} />;
         return s.drink ? <Glass key={i} color={s.drink} x={x} z={z} /> : <Plate key={i} x={x} z={z} />;
       })}
       {view.status === 'needs_bill' && <BillTray />}

@@ -3451,6 +3451,8 @@ function formatQueueTime(timestamp) {
 }
 
 function renderQueue() {
+  // The Live Map shows tables from this queue too (billed tables waiting for Cash / GPay).
+  try { window.dispatchEvent(new Event('bfs:queue-changed')); } catch (e) { /* map is optional */ }
   var list = document.getElementById('oqList');
   var badge = document.getElementById('oqCount');
   if (!list || !badge) return; // queue is shown on the billing page

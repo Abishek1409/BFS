@@ -4,8 +4,12 @@ import { CameraControls } from '@react-three/drei/core/CameraControls.js';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useRef, type RefObject } from 'react';
 import { Box3, MathUtils, Vector3 } from 'three';
-import { SHOP_LAYOUT } from '../lib/layout.ts';
-import type { ViewMode } from '../lib/types.ts';
+import { useLiveStore } from '../hooks/useLiveStore.ts';
+import { findTable, SHOP_LAYOUT } from '../lib/layout.ts';
+import type { LiveStore } from '../lib/store.ts';
+import type { LiveSnapshot, ViewMode } from '../lib/types.ts';
+
+const selSelected = (s: LiveSnapshot) => s.selected;
 
 /** Starting isometric view framing all tables and counters (distance ≈ 19.8, polar ≈ 41°). */
 export const START_POSITION = [0, 15, 13] as const;
@@ -19,10 +23,13 @@ interface CameraRigProps {
   view: ViewMode;
   reduced: boolean;
   resetRef: RefObject<(() => void) | null>;
+  store: LiveStore;
 }
 
-export function CameraRig({ view, reduced, resetRef }: CameraRigProps) {
+export function CameraRig({ view, reduced, resetRef, store }: CameraRigProps) {
   const ref = useRef<CameraControls>(null);
+  const selected = useLiveStore(store, selSelected);
+  const focused = useRef(false);
   const idle = useRef({ last: performance.now(), start: 0, base: null as null | { p: Vector3; t: Vector3 } });
   const enabled = view !== 'billing_focus';
 
@@ -41,6 +48,25 @@ export function CameraRig({ view, reduced, resetRef }: CameraRigProps) {
     c.saveState();
   }, []);
 
+  // Selecting a table flies the camera in close to it; clearing the selection flies back out.
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const slot = selected ? findTable(selected) : undefined;
+    if (slot) {
+      markInput();
+      const [x, z] = slot.position;
+      // Look from the entrance side, slightly above, so the guests and the order card are in view.
+      void c.setLookAt(x + 1.6, 6.8, z + 6, x, 0.6, z, !reduced);
+      focused.current = true;
+    } else if (focused.current) {
+      markInput();
+      void c.reset(!reduced);
+      focused.current = false;
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fly only when the selection changes
+  }, [selected]);
+
   // Coming back from Billing_Focus restarts the idle timer.
   useEffect(markInput, [enabled]);
 
@@ -54,7 +80,7 @@ export function CameraRig({ view, reduced, resetRef }: CameraRigProps) {
 
   useFrame(() => {
     const c = ref.current;
-    if (!c || !enabled || reduced) return;
+    if (!c || !enabled || reduced || focused.current) return;
     const now = performance.now();
     const s = idle.current;
     if (now - s.last < IDLE_MS) return;

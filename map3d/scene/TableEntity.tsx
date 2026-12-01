@@ -25,9 +25,11 @@ interface TableEntityProps {
   pulseAt: number | null;
   reduced: boolean;
   onSelect(table: string): void;
+  /** Another table is selected: hide this card so the focused table is easy to read. */
+  dimmed?: boolean;
 }
 
-export function TableEntity({ slot, view, selected, pulseAt, reduced, onSelect }: TableEntityProps) {
+export function TableEntity({ slot, view, selected, pulseAt, reduced, onSelect, dimmed = false }: TableEntityProps) {
   const m = useMaterials();
   const [hovered, setHovered] = useState(false);
   const group = useRef<Group>(null);
@@ -108,7 +110,7 @@ export function TableEntity({ slot, view, selected, pulseAt, reduced, onSelect }
       <TableSetting slot={slot} view={view} reduced={reduced} />
       {selected && <SelectionRing radius={radius} reduced={reduced} />}
       {pulseAt !== null && <OrderPulse key={pulseAt} at={pulseAt} radius={radius} />}
-      <StatusMarker t={view} label={slot.label} height={TOP_Y + 0.9} />
+      {!dimmed && <StatusMarker t={view} label={slot.label} height={TOP_Y + 0.9} />}
     </group>
   );
 }

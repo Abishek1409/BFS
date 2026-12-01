@@ -9,7 +9,13 @@ import { diffToEvents, errorEvent, pushEvents, updatePulses, PULSE_MS } from './
 import { PATHS, runTxn } from './firebase.ts';
 import type { Database, DataSnapshot, EventType, Reference, SnapshotCb } from './firebase.ts';
 import { defaultTableRecords, findTable } from './layout.ts';
-import { isValidOrder } from './orders.ts';
+import { isValidOrder, normalizeItem, normalizeTable } from './orders.ts';
+
+/** Table number from a manual bill's customer name such as "Table 3" or "T3"; '' when none. */
+export function tableFromName(v: unknown): string {
+  const m = /^\s*(?:table|tbl|t)\s*[-#:.]?\s*0*(\d+)\s*$/i.exec(typeof v === 'string' ? v : '');
+  return m ? m[1] : '';
+}
 import { asProgress, createFrom, isClosable, withStage } from './progress.ts';
 import { deriveTableStatus } from './status.ts';
 import type { BillRecord, LiveSnapshot, MapEvent, ProgressRecord, Pulse, Stage, TableRecord } from './types.ts';
@@ -38,6 +44,46 @@ export function isPermissionDenied(err: unknown): boolean {
 }
 
 interface BillHistoryApi { getBillRecordsByDateRange(start: string, end: string): Promise<unknown[]>; }
+
+export const QUEUE_CHANGED_EVENT = 'bfs:queue-changed';
+
+/**
+ * Open orders from this computer's billing queue (window.orderQueue), keyed by queue id.
+ * A QR order is removed from Firebase once its bill prints, and manual bills never reach
+ * Firebase, but the customer is still at the table until Cash / GPay is taken. Without this,
+ * those tables would show as free.
+ */
+export function queueOrders(queue: unknown, t: number): Map<string, ProgressRecord> {
+  const out = new Map<string, ProgressRecord>();
+  if (!Array.isArray(queue)) return out;
+  for (const row of queue) {
+    if (!isObj(row) || row.payMethod) continue;                 // paid rows are done
+    const table = row.source === 'qr' ? normalizeTable(row.table) : tableFromName(row.customer);
+    if (!table) continue;
+    const items = (Array.isArray(row.items) ? row.items : []).map(normalizeItem).filter((i): i is NonNullable<typeof i> => i !== null);
+    const billNo = row.billNo != null && row.billNo !== '' ? String(row.billNo) : undefined;
+    const createdAt = Number(row.placedAt) || Number(row.printedAt) || t;
+    const id = typeof row.serverId === 'string' && row.serverId ? row.serverId : `queue-${String(row.id)}`;
+    const total = Number(row.amount);
+    const p: ProgressRecord = {
+      orderId: id,
+      orderNo: billNo ?? String(row.orderNo ?? id),
+      table,
+      total: Number.isFinite(total) ? total : items.reduce((s, i) => s + i.total, 0),
+      createdAt,
+      items,
+      // Bill printed: the table is waiting to pay. Not billed yet: the order is placed.
+      stage: billNo ? 'served' : 'placed',
+      placedAt: createdAt,
+      paid: false,
+      updatedAt: createdAt,
+      fromQueue: true,
+    };
+    if (billNo) p.billNo = billNo;
+    out.set(id, p);
+  }
+  return out;
+}
 
 function asBill(v: unknown): BillRecord | null {
   if (!isObj(v) || typeof v.date !== 'string' || typeof v.amount !== 'number' || !Number.isFinite(v.amount)) return null;
@@ -85,6 +131,10 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
   // appears on the map immediately instead of waiting on another tab's write.
   let rawOrders = new Map<string, ProgressRecord>();
   let ordersReady = db === null;
+  // This computer's billing queue: billed tables waiting for payment, manual "Table N" bills.
+  let queued = new Map<string, ProgressRecord>();
+  let queueSig = '';
+  const denied = new Set<string>();
   let lastActive: ProgressRecord[] | null = null;     // last diffed active set (events)
   let tableRecords: TableRecord[] = defaultTableRecords();
   const history = new Map<string, ProgressRecord>();       // today's closed records
@@ -119,6 +169,9 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
     for (const [id, p] of rawOrders) {
       if (!progress.has(id) && !history.has(id)) orders.push(p);
     }
+    for (const [id, p] of queued) {
+      if (!progress.has(id) && !rawOrders.has(id)) orders.push(p);
+    }
     orders.sort((a, b) => a.createdAt - b.createdAt);
     return orders;
   }
@@ -143,6 +196,9 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
       events,
       pulses: pulses.filter(p => t - p.at < PULSE_MS),
       selected,
+      notice: denied.size
+        ? `Cannot read ${[...denied].join(' and ')} from Firebase, so tables may show as free. Sign in with the shop account and check the Firebase rules.`
+        : !db ? 'Firebase is not configured on this page, so only this computer\'s billing queue is shown.' : null,
     };
   }
 
@@ -181,7 +237,7 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
     }
   }
 
-  const tableOf = (orderId: string) => (progress.get(orderId) ?? rawOrders.get(orderId))?.table ?? '';
+  const tableOf = (orderId: string) => (progress.get(orderId) ?? rawOrders.get(orderId) ?? queued.get(orderId))?.table ?? '';
   const fail = (table: string, err: unknown) => {
     if (err) log(`write failed for table ${table}`, err);
     const text = !db
@@ -242,6 +298,7 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
     try {
       // A denied read must not leave the map stuck loading: fall back to defaults.
       const unblock = (which: 'progress' | 'tables' | 'orders') => () => {
+        denied.add(which === 'orders' ? 'orders' : which === 'progress' ? 'order progress' : 'tables');
         if (which === 'progress') progressReady = true;
         else if (which === 'tables') tablesReady = true;
         else ordersReady = true;
@@ -260,6 +317,26 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
       progressReady = tablesReady = ordersReady = true;
     }
   }
+
+  // --- Billing queue (same page): poll cheaply, and refresh at once when billing says so ---
+  const readQueue = () => {
+    try {
+      const q = (globalThis as { orderQueue?: unknown }).orderQueue;
+      const sig = JSON.stringify(Array.isArray(q) ? q.map(r => isObj(r) ? [r.id, r.serverId, r.billNo, r.payMethod, r.table, r.customer, r.amount, Array.isArray(r.items) ? r.items.length : 0] : null) : null);
+      if (sig === queueSig) return;
+      queueSig = sig;
+      queued = queueOrders(q, now());
+      schedule();
+    } catch (err) {
+      log('billing queue unreadable', err);
+    }
+  };
+  readQueue();
+  const queueTimer = setInterval(readQueue, 2000);
+  subs.push(() => clearInterval(queueTimer));
+  const winQ = globalThis as { addEventListener?: Window['addEventListener']; removeEventListener?: Window['removeEventListener'] };
+  winQ.addEventListener?.(QUEUE_CHANGED_EVENT, readQueue);
+  subs.push(() => winQ.removeEventListener?.(QUEUE_CHANGED_EVENT, readQueue));
 
   // --- Bill_History_Store (Req 9.3, 9.4) ---
   const billKey = (b: BillRecord) => `${b.date}_${b.billNo}`;
@@ -307,6 +384,11 @@ export function createLiveStore(db: Database | null, now: () => number = Date.no
       const table = tableOf(orderId);
       // An order the recorder hasn't copied yet is created here from its raw order.
       const current = progress.get(orderId) ?? rawOrders.get(orderId);
+      if (queued.has(orderId) && !current) {
+        addEvents([errorEvent(table, 'This bill is already printed. Take Cash / GPay in the billing queue.', now())]);
+        schedule();
+        return;
+      }
       if (!db || !current) return fail(table, null);
       const prev = stageOverlay.get(orderId);
       stageOverlay.set(orderId, { stage: s, at: now() });

@@ -38,7 +38,7 @@ function qrContext() {
     'var orderQueue = [];\n' +
     // escMenu has a quote inside a regex that the simple extractor cannot skip, so take it whole
     appSource.slice(appSource.indexOf('function escMenu('), appSource.indexOf('\n}', appSource.indexOf('function escMenu(')) + 2) + '\n' +
-    ['verifyQrItemPrice', 'addQrOrder'].map(extractFunction).join('\n'),
+    ['verifyQrItemPrice', 'normalizeOrderType', 'addQrOrder'].map(extractFunction).join('\n'),
     context
   );
   return context;

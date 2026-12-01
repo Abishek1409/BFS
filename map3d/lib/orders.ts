@@ -4,6 +4,7 @@ import type { OrderItem } from './types.ts';
 export interface RawOrderItem {
   name?: unknown; emoji?: unknown; price?: unknown; qty?: unknown; total?: unknown;
   ice?: unknown; sugar?: unknown; size?: unknown; note?: unknown; spec?: unknown;
+  orderType?: unknown;
 }
 
 export interface NormalizedOrder {
@@ -61,7 +62,7 @@ export function itemPrefs(item: RawOrderItem): string[] {
   return prefs;
 }
 
-function normalizeItem(raw: unknown): OrderItem | null {
+export function normalizeItem(raw: unknown): OrderItem | null {
   if (!isObj(raw)) return null;
   const it = raw as RawOrderItem;
   const name = str(it.name);
@@ -71,8 +72,13 @@ function normalizeItem(raw: unknown): OrderItem | null {
   const item: OrderItem = { name, qty, price, total: num(it.total) || price * qty, prefs: itemPrefs(it) };
   const emoji = str(it.emoji);
   if (emoji) item.emoji = emoji;   // omit instead of undefined (RTDB rejects undefined)
+  if (isTakeaway(it.orderType)) item.takeaway = true;
   return item;
 }
+
+/** "Take Away" (billing) or "takeaway" (QR site). */
+const isTakeaway = (v: unknown) => /^take\s*away$/i.test(str(v));
+
 
 /** RTDB may return arrays as arrays or as index-keyed objects. */
 function toList(v: unknown): unknown[] {
@@ -83,7 +89,10 @@ function toList(v: unknown): unknown[] {
 /** Map a raw order to the shared shape; null when invalid. */
 export function normalizeOrder(raw: unknown): NormalizedOrder | null {
   if (!isValidOrder(raw)) return null;
-  const items = toList(raw.items).map(normalizeItem).filter((i): i is OrderItem => i !== null);
+  // Items without their own type take the order's type (older QR pages).
+  const items = toList(raw.items)
+    .map(it => (isObj(it) && it.orderType == null && raw.orderType != null ? { ...it, orderType: raw.orderType } : it))
+    .map(normalizeItem).filter((i): i is OrderItem => i !== null);
   const total = num(raw.total) || items.reduce((s, i) => s + i.total, 0);
   return {
     orderNo: str(raw.orderNo),

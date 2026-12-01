@@ -37,12 +37,23 @@ const selTables = (s: LiveSnapshot) => s.tables;
 const selSelected = (s: LiveSnapshot) => s.selected;
 const selPulses = (s: LiveSnapshot) => s.pulses;
 const selPreparing = (s: LiveSnapshot) => s.orders.some(o => o.stage === 'preparing');
+// The table the waiter should serve: the one whose order has been ready the longest.
+const selServe = (s: LiveSnapshot) => {
+  let best: { table: string; at: number } | null = null;
+  for (const t of s.tables) {
+    if (t.status !== 'ready_to_serve' || !t.primary) continue;
+    const at = t.primary.readyAt ?? t.primary.updatedAt;
+    if (!best || at < best.at) best = { table: t.number, at };
+  }
+  return best ? best.table : null;
+};
 
 function ShopContents({ store, reduced }: { store: LiveStore; reduced: boolean }) {
   const tables = useLiveStore(store, selTables);
   const selected = useLiveStore(store, selSelected);
   const pulses = useLiveStore(store, selPulses);
   const preparing = useLiveStore(store, selPreparing);
+  const serveTable = useLiveStore(store, selServe);
   const byNumber = useMemo(() => new Map(tables.map(t => [t.number, t])), [tables]);
   const pulseAt = (n: string) => {
     let at: number | null = null;
@@ -60,13 +71,14 @@ function ShopContents({ store, reduced }: { store: LiveStore; reduced: boolean }
       <BillingCounter />
       <JuiceStation pouring={preparing} reduced={reduced} />
       <SnackCounter reduced={reduced} />
-      <StaffFigure reduced={reduced} preparing={preparing} />
+      <StaffFigure reduced={reduced} preparing={preparing} serveTable={serveTable} />
       {SHOP_LAYOUT.tables.map(slot => {
         const view = byNumber.get(slot.number);
         if (!view) return null;
         return (
           <TableEntity key={slot.number} slot={slot} view={view} selected={selected === slot.number}
-            pulseAt={pulseAt(slot.number)} reduced={reduced} onSelect={onSelect} />
+            pulseAt={pulseAt(slot.number)} reduced={reduced} onSelect={onSelect}
+            dimmed={selected !== null && selected !== slot.number} />
         );
       })}
     </>
@@ -91,7 +103,7 @@ export default function ShopScene({ store, view, resetRef }: ShopSceneProps) {
       <fog attach="fog" args={['#140d0a', 24, 46]} />
       <Lighting />
       <FrameGovernor view={view} visible={visible} />
-      <CameraRig view={view} reduced={reduced} resetRef={resetRef} />
+      <CameraRig view={view} reduced={reduced} resetRef={resetRef} store={store} />
       <MaterialsContext.Provider value={materials}>
         <ShopContents store={store} reduced={reduced} />
       </MaterialsContext.Provider>

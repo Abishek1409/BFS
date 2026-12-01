@@ -1,11 +1,37 @@
 // Scene lighting: procedural room environment for reflections, warm key light with soft
 // shadows, cool fill and a hemisphere ambient. RoomEnvironment needs no HDR download.
 import { useThree } from '@react-three/fiber';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { PMREMGenerator } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
+/** Hour of the day in India (0 to 24, fractional), refreshed every minute. */
+function useShopHour(): number {
+  const read = () => {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date());
+    const n = (t: string) => Number(parts.find(p => p.type === t)?.value ?? 0);
+    return n('hour') + n('minute') / 60;
+  };
+  const [hour, setHour] = useState(read);
+  useEffect(() => {
+    const id = setInterval(() => setHour(read()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return hour;
+}
+
+/** 1 at midday, 0 at night, with an hour of dawn (6 to 7) and dusk (18 to 19). */
+export function daylight(hour: number): number {
+  if (hour < 6 || hour >= 19) return 0;
+  if (hour < 7) return hour - 6;
+  if (hour >= 18) return 19 - hour;
+  return 1;
+}
+
 export function Lighting() {
+  const day = daylight(useShopHour());
+  const night = 1 - day;
   const gl = useThree(s => s.gl);
   const scene = useThree(s => s.scene);
 
@@ -22,11 +48,12 @@ export function Lighting() {
 
   return (
     <>
-      <hemisphereLight args={['#fff1dc', '#3a2618', 0.7]} />
+      <hemisphereLight args={['#fff1dc', '#3a2618', 0.35 + 0.35 * day]} />
+      {/* daytime: sun through the glass front; night: a dim cool spill from the street */}
       <directionalLight
         position={[7, 13, 9]}
-        intensity={2.2}
-        color="#ffd7a8"
+        intensity={0.7 + 1.5 * day}
+        color={day > 0.5 ? '#ffd7a8' : '#a9b8d8'}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-radius={4}
@@ -40,11 +67,11 @@ export function Lighting() {
         shadow-camera-far={40}
       />
       <directionalLight position={[-8, 6, -6]} intensity={0.5} color="#9fc4ff" />
-      <pointLight position={[0, 2.4, 0.3]} intensity={6} distance={9} decay={2} color="#ffb870" />
-      {/* warm pendant light over each half of the dining area, and light on the back counters */}
-      <pointLight position={[-3, 2.3, 0.3]} intensity={4} distance={6} decay={2} color="#ffc488" />
-      <pointLight position={[3, 2.3, 0.3]} intensity={4} distance={6} decay={2} color="#ffc488" />
-      <pointLight position={[0, 2.2, -3.6]} intensity={3.5} distance={8} decay={2} color="#fff0d8" />
+      {/* the shop's own lamps: always on, and the main light after dark */}
+      <pointLight position={[0, 2.4, 0.3]} intensity={6 + 4 * night} distance={9} decay={2} color="#ffb870" />
+      <pointLight position={[-3, 2.3, 0.3]} intensity={4 + 3 * night} distance={6} decay={2} color="#ffc488" />
+      <pointLight position={[3, 2.3, 0.3]} intensity={4 + 3 * night} distance={6} decay={2} color="#ffc488" />
+      <pointLight position={[0, 2.2, -3.6]} intensity={3.5 + 2 * night} distance={8} decay={2} color="#fff0d8" />
     </>
   );
 }

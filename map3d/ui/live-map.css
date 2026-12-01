@@ -279,3 +279,11 @@
 .lm-card-total { color: var(--gold); font-size: 15px; font-weight: 800; }
 .lm-card-foot .lm-marker-time { font-size: 11px; }
 .lm-card-badges { display: flex; gap: 4px; }
+
+/* Shown when Firebase reads fail, so free tables are not trusted blindly */
+.lm-notice {
+  margin-top: 8px; padding: 8px 12px; font-size: .8rem; line-height: 1.35;
+  border: 1px solid #ff4d6d; color: #ffd3da; background: rgba(80, 10, 24, .82);
+  pointer-events: auto;
+}
+.lm-badge-ta { margin-left: 6px; background: rgba(255, 201, 60, .18); color: #ffc93c; }

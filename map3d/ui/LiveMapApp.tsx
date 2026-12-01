@@ -40,6 +40,12 @@ export function LiveMapApp({ store, view: initialView, onView }: LiveMapAppProps
     if (view === 'billing_focus') return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && store.getSnapshot().selected !== null) store.select(null);
+      // 1 to 8 jump to that table (not while typing in a field)
+      const el = e.target as HTMLElement | null;
+      const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-8]$/.test(e.key)) {
+        store.select(store.getSnapshot().selected === e.key ? null : e.key);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

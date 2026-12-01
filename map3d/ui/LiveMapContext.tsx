@@ -41,6 +41,7 @@ export const sel = {
   ready: (s: LiveSnapshot) => s.ready,
   events: (s: LiveSnapshot) => s.events,
   pulsing: (s: LiveSnapshot) => s.pulses.length > 0,
+  notice: (s: LiveSnapshot) => s.notice,
 };
 
 export const VIEW_LABEL: Record<ViewMode, string> = {
