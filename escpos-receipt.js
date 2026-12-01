@@ -45,29 +45,14 @@ function setASCIIFallback(useFallback) {
  * @returns {string} Character for preference symbol
  */
 function getPreferenceSymbol(item) {
-  console.log('getPreferenceSymbol called with item:', item);
-  
-  // Only show symbol if BOTH ice AND sugar preferences are present
-  if (!item.ice || !item.sugar) {
-    console.log('Missing ice or sugar:', { ice: item.ice, sugar: item.sugar });
-    return '';
-  }
+  // A missing preference counts as normal (with ice / with sugar)
+  const noIce = /^(without|no) ice$/i.test(String(item.ice || '').trim());
+  const noSugar = /^(without|no) sugar$/i.test(String(item.sugar || '').trim());
 
-  const hasIce = item.ice === 'With Ice';
-  const hasSugar = item.sugar === 'Normal Sugar';
-  
-  console.log('Preferences:', { hasIce, hasSugar });
-  
-  // Simple text-based symbols (always work on any printer)
-  if (hasIce && hasSugar) {
-    return 'I'; // With Ice + Sugar
-  } else if (hasIce && !hasSugar) {
-    return 'II'; // With Ice + No Sugar
-  } else if (!hasIce && hasSugar) {
-    return 'III'; // Without Ice + Sugar
-  } else {
-    return 'IIII'; // Without Ice + No Sugar
-  }
+  if (noIce && noSugar) return 'III'; // Without Ice + Without Sugar
+  if (noSugar) return 'II';           // With Ice + Without Sugar
+  if (noIce) return 'I';             // Without Ice + With Sugar
+  return '';                        // Normal (With Ice + With Sugar): nothing printed
 }
 
 /**

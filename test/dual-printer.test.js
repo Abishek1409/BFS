@@ -363,7 +363,8 @@ test('kitchen ticket drops the shop title, customer receipt keeps it', () => {
 
 test('kitchen items print medium (double height) and fill the full paper width', () => {
   const { KITCHEN_LARGE_COLS } = require('../escpos-receipt');
-  const doc = Buffer.from(generateKitchenTicket(completeBill));
+  const noIceBill = { ...completeBill, items: [{ ...completeBill.items[0], ice: 'Without Ice' }] };
+  const doc = Buffer.from(generateKitchenTicket(noIceBill));
   const lines = decodeLines(doc);
   const row = lines.find(l => l.text.startsWith('Mango Shake'));
   assert.ok(row.enlarged, 'item row is not enlarged');
@@ -395,4 +396,13 @@ test('both bills show the order type near the bill number', () => {
   }
   const mixed = { ...completeBill, items: [{ ...completeBill.items[0], orderType: 'Dine In' }, { ...completeBill.items[0], name: 'Veg Puffs', orderType: 'Take Away' }] };
   assert.ok(receiptText(generateKitchenTicket(mixed)).includes('DINE IN + TAKE AWAY'));
+});
+
+test('preference codes: normal prints nothing, I = no ice, II = no sugar, III = neither', () => {
+  const { getPreferenceSymbol } = require('../escpos-receipt');
+  assert.equal(getPreferenceSymbol({ ice: 'With Ice', sugar: 'Normal Sugar' }), '');
+  assert.equal(getPreferenceSymbol({}), '');
+  assert.equal(getPreferenceSymbol({ ice: 'Without Ice', sugar: 'Normal Sugar' }), 'I');
+  assert.equal(getPreferenceSymbol({ ice: 'With Ice', sugar: 'No Sugar' }), 'II');
+  assert.equal(getPreferenceSymbol({ ice: 'Without Ice', sugar: 'No Sugar' }), 'III');
 });
