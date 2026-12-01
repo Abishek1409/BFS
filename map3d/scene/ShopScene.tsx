@@ -29,7 +29,7 @@ import { Walls } from './Walls.tsx';
 export interface ShopSceneProps {
   store: LiveStore;
   view: ViewMode;
-  /** CameraRig assigns its animated reset here for the BottomBar reset button. */
+  /** CameraRig assigns its animated reset here for the top bar reset button. */
   resetRef: RefObject<(() => void) | null>;
 }
 

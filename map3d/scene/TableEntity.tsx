@@ -1,6 +1,6 @@
 // One table: wooden round-cornered top with a status-coloured inlay and floor glow, blended
 // over ~600 ms (Req 5.2, 5.3), hover lift + tooltip (Req 14.3), click to select (Req 7.1),
-// selection ring, pulse and marker.
+// selection ring, pulse and the floating order card (items + total).
 import { RoundedBox } from '@react-three/drei/core/RoundedBox.js';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,7 +13,6 @@ import { OrderPulse } from './OrderPulse.tsx';
 import { SelectionRing } from './SelectionRing.tsx';
 import { StatusMarker } from './StatusMarker.tsx';
 import { TableSetting } from './TableSetting.tsx';
-import { Tooltip } from './Tooltip.tsx';
 
 const TOP_Y = 0.75;
 const LERP_TAU = 0.12;      // seconds; 1 - e^(-0.6/0.12) ≈ 99 % at 600 ms
@@ -110,7 +109,6 @@ export function TableEntity({ slot, view, selected, pulseAt, reduced, onSelect }
       {selected && <SelectionRing radius={radius} reduced={reduced} />}
       {pulseAt !== null && <OrderPulse key={pulseAt} at={pulseAt} radius={radius} />}
       <StatusMarker t={view} label={slot.label} height={TOP_Y + 0.9} />
-      {hovered && <Tooltip t={view} label={slot.label} height={TOP_Y + 1.6} />}
     </group>
   );
 }

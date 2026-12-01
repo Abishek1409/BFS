@@ -39,7 +39,7 @@ export function OrderPanel({ table }: { table: string }) {
             {o && <span className="lm-badge lm-badge-lock">🔒 Locked until paid</span>}
           </span>
         </div>
-        <button type="button" className="lm-btn" onClick={close} aria-label="Close order panel">✕</button>
+        <button type="button" className="lm-btn" onClick={close} aria-label="Back to all tables">← Back</button>
       </div>
 
       {!o ? (

@@ -1,10 +1,12 @@
-// Top_Bar: live counters, offline pill, view toggle and close (Req 9, 14.5, 15.2, 15.3).
+// Top_Bar: the only toolbar. Brand + live status, the three counters, the colour legend,
+// and the map controls (reset camera, list view, close) (Req 9, 14.5, 15.2, 15.3).
 import { useEffect, useRef, useState } from 'react';
 import { useLiveStore } from '../hooks/useLiveStore.ts';
 import { PULSE_MS } from '../lib/events.ts';
 import { money } from '../lib/format.ts';
 import type { LiveSnapshot } from '../lib/types.ts';
-import { nextView, sel, useLiveMap, VIEW_LABEL } from './LiveMapContext.tsx';
+import { Legend } from './Legend.tsx';
+import { sel, useLiveMap } from './LiveMapContext.tsx';
 
 /** Timestamp of the newest 'new' event, used to flash the open counter. */
 const lastNewAt = (s: LiveSnapshot) => s.events.find(e => e.kind === 'new')?.at ?? 0;
@@ -23,7 +25,7 @@ function useFlash(trigger: number): boolean {
 }
 
 export function TopBar() {
-  const { store, view, setView } = useLiveMap();
+  const { store, setView, listShown, listForced, toggleList, sceneFailed, retryScene, resetView } = useLiveMap();
   const counters = useLiveStore(store, sel.counters);
   const connected = useLiveStore(store, sel.connected);
   const ready = useLiveStore(store, sel.ready);
@@ -32,25 +34,41 @@ export function TopBar() {
 
   return (
     <header className="lm-panel lm-topbar" aria-label="Live Map status">
-      <span className="lm-brand">BFS Live</span>
-      <span className={connected ? 'lm-pill' : 'lm-pill lm-pill-off'} role="status">
-        {connected ? 'Live' : ready ? 'Offline · showing last data' : 'Connecting…'}
-      </span>
-      <div className={flash ? 'lm-counter lm-flash' : 'lm-counter'} aria-live="polite">
-        <b>{counters.open}</b><span>Open orders</span>
+      <div className="lm-tb-brand">
+        <span className="lm-brand">Live Floor</span>
+        <span className={connected ? 'lm-pill' : 'lm-pill lm-pill-off'} role="status">
+          {connected ? 'Live' : ready ? 'Offline' : 'Connecting…'}
+        </span>
       </div>
-      <div className="lm-counter">
-        <b>{avg == null ? '—' : `${Math.round(avg)}m`}</b><span>Avg prep</span>
+
+      <div className="lm-stats">
+        <div className={flash ? 'lm-stat lm-flash' : 'lm-stat'} aria-live="polite">
+          <b>{counters.open}</b><span>Open orders</span>
+        </div>
+        <div className="lm-stat">
+          <b>{avg == null ? '—' : `${Math.round(avg)}m`}</b><span>Avg prep</span>
+        </div>
+        <div className="lm-stat">
+          <b>{money(counters.todaySales)}</b><span>Today's sales</span>
+        </div>
       </div>
-      <div className="lm-counter">
-        <b>{money(counters.todaySales)}</b><span>Today's sales</span>
+
+      <Legend />
+
+      <div className="lm-tb-actions" role="group" aria-label="Map controls">
+        {sceneFailed ? (
+          <button type="button" className="lm-btn" onClick={retryScene}>Retry 3D</button>
+        ) : (
+          <>
+            <button type="button" className="lm-btn" onClick={resetView} disabled={listShown} title="Reset camera">⟲ Reset view</button>
+            <button type="button" className="lm-btn" onClick={toggleList} disabled={listForced}
+              aria-pressed={listShown} title="Switch between the 3D map and a table grid">
+              {listShown ? '🧊 3D' : '☰ Grid'}
+            </button>
+          </>
+        )}
+        <button type="button" className="lm-btn lm-btn-icon" onClick={() => setView('closed')} aria-label="Close Live Map">✕</button>
       </div>
-      <span className="lm-spacer" />
-      <button type="button" className="lm-btn" onClick={() => setView(nextView(view))}
-        aria-label={`View mode: ${VIEW_LABEL[view]}. Switch to ${VIEW_LABEL[nextView(view)]}`}>
-        ◐ {VIEW_LABEL[view]}
-      </button>
-      <button type="button" className="lm-btn" onClick={() => setView('closed')} aria-label="Close Live Map">✕</button>
     </header>
   );
 }

@@ -1,16 +1,13 @@
-// Live Map root: HUD grid around the Map_Scene (or ListView), view-mode classes,
+// Live Map root: the Map_Scene (or ListView) beside one docked side panel, under a single top bar; view-mode classes,
 // Esc to clear the selection, lazy scene with Suspense and an error boundary.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useViewMode } from '../hooks/useViewMode.ts';
 import type { LiveStore } from '../lib/store.ts';
 import type { ViewMode } from '../lib/types.ts';
 import { hasWebGL } from '../lib/webgl.ts';
-import { BottomBar } from './BottomBar.tsx';
-import { Legend } from './Legend.tsx';
 import { ListView } from './ListView.tsx';
 import { LiveMapContext, type LiveMapCtx } from './LiveMapContext.tsx';
 import { LoadingSkeleton } from './LoadingSkeleton.tsx';
-import { Minimap } from './Minimap.tsx';
 import { SceneBoundary } from './SceneBoundary.tsx';
 import { SidePanel } from './SidePanel.tsx';
 import { TopBar } from './TopBar.tsx';
@@ -25,7 +22,8 @@ export interface LiveMapAppProps {
 const loadScene = () => lazy(() => import('../scene/ShopScene.tsx'));
 
 export function LiveMapApp({ store, view: initialView, onView }: LiveMapAppProps) {
-  const [view, setView] = useViewMode(initialView, onView);
+  // Map_Focus faded the HUD to 20 % and made it hard to use; it now opens as Balanced.
+  const [view, setView] = useViewMode(initialView === 'map_focus' ? 'balanced' : initialView, onView);
   const webgl = useMemo(hasWebGL, []);
   const [listToggled, setListToggled] = useState(false);
   const [sceneFailed, setSceneFailed] = useState(false);
@@ -99,10 +97,8 @@ export function LiveMapApp({ store, view: initialView, onView }: LiveMapAppProps
         ) : (
           <div className="lm-hud">
             <div className="lm-top"><TopBar /></div>
-            <div className="lm-left"><Minimap /><Legend /></div>
             <div className="lm-center">{listShown && <ListView />}</div>
             <div className="lm-side"><SidePanel /></div>
-            <div className="lm-bottom"><BottomBar /></div>
           </div>
         )}
       </div>
