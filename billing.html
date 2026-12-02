@@ -221,9 +221,9 @@
       </button>
       <!-- Print only one copy, or record the sale without printing anything -->
       <div class="bill-print-options">
-        <button type="button" class="btn-print-alt" onclick="printBill('customer')" title="Print only the customer bill (Printer 1)">🧾 Customer Bill</button>
-        <button type="button" class="btn-print-alt" onclick="printBill('kitchen')" title="Print only the kitchen ticket (Printer 2)">👨‍🍳 Kitchen Ticket</button>
-        <button type="button" class="btn-print-alt full" onclick="saveBillWithoutPrint()" title="Customer ate without asking for a bill: save the sale to history without printing">📝 Save to History (No Print)</button>
+        <button type="button" class="btn-print-alt" id="optCustomerBtn" onclick="printBill('customer')" title="Print only the customer bill (Printer 1)">🧾 Customer Bill</button>
+        <button type="button" class="btn-print-alt" id="optKitchenBtn" onclick="printBill('kitchen')" title="Print only the kitchen ticket (Printer 2)">👨‍🍳 Kitchen Ticket</button>
+        <button type="button" class="btn-print-alt full" id="optSaveBtn" onclick="saveBillWithoutPrint()" title="Customer ate without asking for a bill: save the sale to history without printing">📝 Save to History (No Print)</button>
       </div>
       <button class="btn-clear" onclick="clearBill()">&#x1F5D1; Clear &amp; New Bill</button>
     </div>

@@ -1352,7 +1352,7 @@ function renderBill() {
   totalsEl.style.display = 'block';
   var totalItems = billItems.reduce(function(s,i){ return s + (i.qty||0); }, 0);
   var pLabel = document.getElementById('printBtnLabel'); if (pLabel) pLabel.textContent = addOnOrderId
-    ? 'Add ' + totalItems + ' item' + (totalItems === 1 ? '' : 's') + ' & Send to Kitchen'
+    ? 'Adding ' + totalItems + ' item' + (totalItems === 1 ? '' : 's') + ': choose below'
     : 'Print Bill (' + totalItems + ' items)';
 }
 
@@ -2145,8 +2145,8 @@ async function printBill(mode) {
     return; 
   }
 
-  // Adding to a bill already in the queue: kitchen ticket for the new items only
-  if (addOnOrderId) return sendAddOnToKitchen();
+  // Adding to a bill already in the queue: the cashier picks Counter Bill, Kitchen Bill or Save (No Print)
+  if (addOnOrderId) return addItemsToOrder(mode === 'customer' ? 'counter' : 'kitchen');
 
   const status = getPrintersStatus();
 
@@ -2355,6 +2355,7 @@ async function printSingleFormat(mode, status) {
  * For customers who ate and paid without asking for a bill, or orders taken directly in the kitchen.
  */
 function saveBillWithoutPrint() {
+  if (addOnOrderId) return addItemsToOrder('save');
   if (billItems.length === 0) {
     showWarningToast('Empty Bill', 'Add the items the customer had before saving');
     return;
@@ -3595,6 +3596,7 @@ function updateAddOnBanner() {
   var order = getAddOnOrder();
   if (addOnOrderId && !order) addOnOrderId = null; // order was closed meanwhile
   if (panel) panel.classList.toggle('is-addon', !!order);
+  updateBillOptionLabels(!!order);
   if (!banner) return;
   if (!order) { banner.hidden = true; banner.innerHTML = ''; return; }
   var adding = billItems.reduce(function(s, i) { return s + i.total; }, 0);
@@ -3609,7 +3611,36 @@ function updateAddOnBanner() {
     '<button type="button" class="addon-cancel" onclick="cancelAddToOrder()">Cancel</button>';
 }
 
-async function sendAddOnToKitchen(skipPrint) {
+// The three option buttons are relabelled while adding items to a bill in the queue
+function updateBillOptionLabels(adding) {
+  var labels = adding
+    ? { optCustomerBtn: ['🧾 Counter Bill', 'Add the items and print the updated full bill on the counter printer (Printer 1)'],
+        optKitchenBtn:  ['👨‍🍳 Kitchen Bill', 'Add the items and send only the new items to the kitchen printer (Printer 2)'],
+        optSaveBtn:     ['💾 Save Bill (No Print)', 'Add the items to the bill without printing anything'] }
+    : { optCustomerBtn: ['🧾 Customer Bill', 'Print only the customer bill (Printer 1)'],
+        optKitchenBtn:  ['👨‍🍳 Kitchen Ticket', 'Print only the kitchen ticket (Printer 2)'],
+        optSaveBtn:     ['📝 Save to History (No Print)', 'Customer ate without asking for a bill: save the sale to history without printing'] };
+  Object.keys(labels).forEach(function(id) {
+    var btn = document.getElementById(id);
+    if (!btn || btn.textContent === labels[id][0]) return;
+    btn.textContent = labels[id][0];
+    btn.title = labels[id][1];
+  });
+}
+
+// Kept for older callers: kitchen ticket, or no print when skipPrint is true
+function sendAddOnToKitchen(skipPrint) {
+  return addItemsToOrder(skipPrint ? 'save' : 'kitchen');
+}
+
+/**
+ * Adds the items on the bill panel to the bill being added to.
+ *   'kitchen' : new items only go to the kitchen printer (Printer 2)
+ *   'counter' : the updated full bill prints on the counter printer (Printer 1)
+ *   'save'    : items are added with no printing
+ */
+async function addItemsToOrder(mode) {
+  mode = mode || 'kitchen';
   var order = getAddOnOrder();
   if (!order) { addOnOrderId = null; renderBill(); return; }
   if (!billItems.length) { showWarningToast('Nothing to add', 'Tap menu items to add them to Bill #' + order.billNo); return; }
@@ -3620,11 +3651,44 @@ async function sendAddOnToKitchen(skipPrint) {
   });
   var addTotal = additions.reduce(function(s, i) { return s + i.total; }, 0);
 
-  if (!skipPrint) {
+  var customerLabel = order.source === 'qr' ? 'Table ' + order.table : (order.customer || '');
+
+  if (mode === 'counter') {
+    var counterStatus = getPrintersStatus();
+    var counterRetry = [
+      { label: 'Retry', onClick: function() { addItemsToOrder('counter'); }, primary: true },
+      { label: 'Add without printing', onClick: function() { addItemsToOrder('save'); }, primary: false }
+    ];
+    if (!counterStatus.printer1.configured) {
+      showErrorToast('Counter printer not configured', 'Configure Printer 1 to print the counter bill.', counterRetry);
+      return;
+    }
+    var fullItems = (order.items || []).concat(additions);
+    var fullTotal = Number(order.amount) + addTotal;
+    try {
+      setPrintLoading(true, 'Printing updated counter bill...');
+      await printToUnifiedPrinter('printer1', generateCustomerReceipt({
+        billNo: order.billNo,
+        customerName: customerLabel,
+        items: fullItems,
+        subtotal: fullTotal,
+        grandTotal: fullTotal,
+        date: new Date()
+      }));
+      setPrintLoading(false);
+    } catch (error) {
+      setPrintLoading(false);
+      console.error('Add-on counter print failed:', error);
+      showErrorToast('Counter bill failed', error.message || 'Could not print the counter bill.', counterRetry);
+      return;
+    }
+  }
+
+  if (mode === 'kitchen') {
     var status = getPrintersStatus();
     var retryActions = [
-      { label: 'Retry', onClick: function() { sendAddOnToKitchen(); }, primary: true },
-      { label: 'Add without printing', onClick: function() { sendAddOnToKitchen(true); }, primary: false }
+      { label: 'Retry', onClick: function() { addItemsToOrder('kitchen'); }, primary: true },
+      { label: 'Add without printing', onClick: function() { addItemsToOrder('save'); }, primary: false }
     ];
     if (!status.printer2.configured) {
       showErrorToast('Kitchen printer not configured', 'Configure Printer 2 to send the added items to the kitchen.', retryActions);
@@ -3634,7 +3698,7 @@ async function sendAddOnToKitchen(skipPrint) {
       setPrintLoading(true, 'Sending added items to kitchen...');
       await printToUnifiedPrinter('printer2', generateKitchenTicket({
         billNo: order.billNo + ' ADD-ON',
-        customerName: order.source === 'qr' ? 'Table ' + order.table : (order.customer || ''),
+        customerName: customerLabel,
         items: additions,
         subtotal: addTotal,
         grandTotal: addTotal,
@@ -3666,8 +3730,8 @@ async function sendAddOnToKitchen(skipPrint) {
   billItems = [];
   renderBill();
   renderQueue();
-  showSuccessToast(skipPrint ? 'Items added' : 'Sent to kitchen',
-    'Bill #' + order.billNo + ' is now ₹' + order.amount.toFixed(2));
+  var doneTitle = mode === 'kitchen' ? 'Sent to kitchen' : (mode === 'counter' ? 'Counter bill printed' : 'Bill saved (no print)');
+  showSuccessToast(doneTitle, 'Bill #' + order.billNo + ' is now ₹' + order.amount.toFixed(2));
 }
 
 /* ===== REPORTS ===== */

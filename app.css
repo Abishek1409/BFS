@@ -1300,7 +1300,9 @@
     .addon-cancel:hover { border-color: #f3d98b; color: #f3d98b; }
     .bill-panel.is-addon .bill-number-row,
     .bill-panel.is-addon .customer-row,
-    .bill-panel.is-addon .bill-print-options { display: none; }
+    .bill-panel.is-addon .btn-print { display: none; }
+    /* While adding to a bill: Counter Bill, Kitchen Bill and Save (No Print) are all offered */
+    .bill-panel.is-addon .bill-print-options { display: grid; }
     /* Keep item details and prices in separate, readable columns. */
     body[data-page="billing"] .bill-item {
       display: grid; grid-template-columns: minmax(0, 1fr) auto 24px;
