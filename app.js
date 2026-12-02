@@ -3846,6 +3846,13 @@ function renderReports(records) {
   var statsEl = document.getElementById('rptStats');
   if (items.length === 0) {
     statsEl.innerHTML = '';
+    if (document.getElementById('rptTopItems')) {
+      ['rptTopItems', 'rptCategories', 'rptTrend'].forEach(function(id) {
+        document.getElementById(id).innerHTML = '<div class="rpt-empty">No sales for this period</div>';
+      });
+      var note = document.getElementById('rptTrendNote'); if (note) note.textContent = '';
+      return;
+    }
     document.getElementById('rptPieLegend').innerHTML = '';
     clearCanvas('rptPieCanvas');
     clearCanvas('rptBarCanvas');
@@ -3854,14 +3861,157 @@ function renderReports(records) {
     return;
   }
   statsEl.innerHTML =
-    stat('₹' + totalRevenue.toFixed(0), 'Total Revenue') +
+    stat(rptMoney(totalRevenue), 'Total Revenue') +
     stat(totalBills, 'Bills') +
     stat(totalQty, 'Items Sold') +
     stat(items.length, 'Unique Items') +
-    stat('₹' + (totalBills ? (totalRevenue / totalBills).toFixed(0) : 0), 'Avg Bill');
+    stat(rptMoney(totalBills ? totalRevenue / totalBills : 0), 'Avg Bill');
 
-  drawPie(items, totalQty);
-  drawBar(items);
+  // The reports page uses clean HTML charts; the older pie/bar canvases are kept for index.legacy.html.
+  if (document.getElementById('rptTopItems')) {
+    renderTopItems(items, totalQty);
+    renderCategories(items, totalRevenue);
+    renderTrend(records);
+  } else {
+    drawPie(items, totalQty);
+    drawBar(items);
+  }
+}
+
+/* ===== REPORT CHARTS (HTML, one gold hue, sharp at any size) ===== */
+var RPT_TOP_N = 10;
+
+function rptMoney(n) {
+  return '₹' + Math.round(n).toLocaleString('en-IN');
+}
+
+/** Horizontal bar rows: label, bar scaled to the largest value, value text. */
+function rptRows(rows, max) {
+  return rows.map(function(r) {
+    var pct = max > 0 ? Math.min(100, Math.max(1.5, (r.value / max) * 100)) : 0;
+    return '<div class="rpt-row' + (r.muted ? ' is-muted' : '') + '" title="' + escMenu(r.tip) + '">' +
+      '<div class="rpt-row-label">' + r.label + '</div>' +
+      '<div class="rpt-row-track"><div class="rpt-row-bar" style="width:' + pct.toFixed(1) + '%"></div></div>' +
+      '<div class="rpt-row-val">' + r.valueText + (r.sub ? '<small>' + r.sub + '</small>' : '') + '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function renderTopItems(items, totalQty) {
+  var el = document.getElementById('rptTopItems');
+  if (!el) return;
+  var top = items.slice(0, RPT_TOP_N);
+  var rest = items.slice(RPT_TOP_N);
+  var rows = top.map(function(it, i) {
+    return {
+      label: '<span class="rpt-rank">' + (i + 1) + '</span>' + escMenu(it.emoji) + ' ' + escMenu(it.name),
+      value: it.qty, valueText: escMenu(it.qty), sub: rptMoney(it.revenue),
+      tip: it.name + ': ' + it.qty + ' sold, ' + rptMoney(it.revenue) + ' (' + Math.round(it.qty / totalQty * 100) + '% of items)'
+    };
+  });
+  if (rest.length) {
+    var rq = rest.reduce(function(s, i) { return s + i.qty; }, 0);
+    var rr = rest.reduce(function(s, i) { return s + i.revenue; }, 0);
+    rows.push({ label: '<span class="rpt-rank"></span>' + rest.length + ' other items', value: rq, valueText: rq,
+      sub: rptMoney(rr), tip: rest.length + ' other items: ' + rq + ' sold, ' + rptMoney(rr), muted: true });
+  }
+  // Scale to the top items; the "other items" row is a sum, so it may fill its bar
+  var max = Math.max.apply(null, rows.filter(function(r) { return !r.muted; }).map(function(r) { return r.value; }));
+  el.innerHTML = rptRows(rows, max);
+}
+
+/** Menu category of a sold item; names may carry a spec suffix such as "(Large)". */
+function rptCategoryOf(name) {
+  var full = String(name || '').trim().toLowerCase();
+  var base = full.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  var list = (typeof menuItems !== 'undefined' && menuItems.length) ? menuItems : (window.BFS_MENU || []);
+  var find = function(n) { return list.find(function(m) { return String(m.name).trim().toLowerCase() === n; }); };
+  var hit = find(full) || find(base);
+  return hit && hit.cat ? hit.cat : 'Other';
+}
+
+function renderCategories(items, totalRevenue) {
+  var el = document.getElementById('rptCategories');
+  if (!el) return;
+  var cats = {};
+  items.forEach(function(it) {
+    var c = rptCategoryOf(it.name);
+    var row = cats[c] || (cats[c] = { name: c, revenue: 0, qty: 0 });
+    row.revenue += it.revenue;
+    row.qty += it.qty;
+  });
+  var list = Object.values(cats).sort(function(a, b) { return b.revenue - a.revenue; });
+  var max = list.length ? list[0].revenue : 0;
+  el.innerHTML = rptRows(list.map(function(c) {
+    var share = totalRevenue > 0 ? Math.round(c.revenue / totalRevenue * 100) : 0;
+    return {
+      label: escMenu(c.name), value: c.revenue, valueText: share + '%', sub: rptMoney(c.revenue),
+      tip: c.name + ': ' + rptMoney(c.revenue) + ' (' + share + '%), ' + c.qty + ' items'
+    };
+  }), max);
+}
+
+/** Vertical bars over time: by hour for one day, by day for a month or all days. */
+function renderTrend(records) {
+  var el = document.getElementById('rptTrend');
+  if (!el) return;
+  var titleEl = document.getElementById('rptTrendTitle');
+  var noteEl = document.getElementById('rptTrendNote');
+  var buckets = [];
+  if (rptMode === 'day') {
+    var byHour = {};
+    records.forEach(function(r) {
+      var h = parseInt(String(r.time || '').split(':')[0], 10);
+      if (isNaN(h)) return;
+      var b = byHour[h] || (byHour[h] = { revenue: 0, bills: 0 });
+      b.revenue += Number(r.amount) || 0; b.bills += 1;
+    });
+    var hours = Object.keys(byHour).map(Number);
+    var from = hours.length ? Math.min.apply(null, hours) : 8;
+    var to = hours.length ? Math.max.apply(null, hours) : 22;
+    for (var h = from; h <= to; h++) {
+      var v = byHour[h] || { revenue: 0, bills: 0 };
+      var h12 = (h % 12) || 12;
+      buckets.push({ label: h12 + (h < 12 ? 'a' : 'p'), revenue: v.revenue, bills: v.bills,
+        tip: h12 + ':00 ' + (h < 12 ? 'AM' : 'PM') + ', ' + rptMoney(v.revenue) + ', ' + v.bills + ' bills' });
+    }
+    if (titleEl) titleEl.textContent = 'Revenue by hour';
+  } else {
+    var byDay = {};
+    records.forEach(function(r) {
+      var b = byDay[r.date] || (byDay[r.date] = { date: r.date, revenue: 0, bills: 0 });
+      b.revenue += Number(r.amount) || 0; b.bills += 1;
+    });
+    var days = Object.values(byDay).sort(function(a, b) {
+      return window.BillHistory._dateKey(a.date) - window.BillHistory._dateKey(b.date);
+    });
+    if (rptMode === 'all') days = days.slice(-31);
+    buckets = days.map(function(d) {
+      var p = d.date.split('-');
+      return { label: String(parseInt(p[0], 10)), revenue: d.revenue, bills: d.bills,
+        tip: d.date + ', ' + rptMoney(d.revenue) + ', ' + d.bills + ' bills' };
+    });
+    if (titleEl) titleEl.textContent = rptMode === 'all' ? 'Revenue by day (last 31 days with sales)' : 'Revenue by day';
+  }
+  var max = Math.max.apply(null, buckets.map(function(b) { return b.revenue; }).concat([0]));
+  var best = buckets.reduce(function(a, b) { return !a || b.revenue > a.revenue ? b : a; }, null);
+  if (noteEl) noteEl.textContent = best && best.revenue > 0 ? 'Best: ' + best.tip.split(',')[0] + ' · ' + rptMoney(best.revenue) : '';
+  // Axis: 0, half and max, rounded to a friendly number
+  var step = max > 0 ? Math.pow(10, Math.floor(Math.log10(max))) / 2 : 1;
+  var top = max > 0 ? Math.ceil(max / step) * step : 1;
+  var every = Math.ceil(buckets.length / 16);   // thin out labels when there are many bars
+  el.innerHTML =
+    '<div class="rpt-trend-axis"><span>' + rptMoney(top) + '</span><span>' + rptMoney(top / 2) + '</span><span>₹0</span></div>' +
+    '<div class="rpt-trend-plot">' +
+      '<div class="rpt-trend-grid"><i></i><i></i><i></i></div>' +
+      '<div class="rpt-trend-bars">' + buckets.map(function(b, i) {
+        var hgt = top > 0 ? (b.revenue / top) * 100 : 0;
+        return '<div class="rpt-col' + (b === best && b.revenue > 0 ? ' is-best' : '') + '" title="' + escMenu(b.tip) + '">' +
+          '<div class="rpt-col-bar" style="height:' + hgt.toFixed(1) + '%"></div>' +
+          '<span class="rpt-col-label">' + (i % every === 0 ? escMenu(b.label) : '') + '</span>' +
+        '</div>';
+      }).join('') + '</div>' +
+    '</div>';
 }
 
 function stat(val, lbl) {

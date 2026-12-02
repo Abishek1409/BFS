@@ -48,15 +48,27 @@
         </div>
         <div style="flex:1;overflow-y:auto;padding:16px;">
           <div class="rpt-summary-grid" id="rptStats"></div>
+          <div class="rpt-card rpt-trend-card">
+            <div class="rpt-card-head">
+              <div class="rpt-card-title" id="rptTrendTitle">Revenue by hour</div>
+              <div class="rpt-card-note" id="rptTrendNote"></div>
+            </div>
+            <div class="rpt-trend" id="rptTrend" role="img" aria-label="Revenue over time"></div>
+          </div>
           <div class="rpt-grid">
             <div class="rpt-card">
-              <div class="rpt-card-title">Items Sold — Quantity (Pie)</div>
-              <div class="rpt-canvas-wrap"><canvas id="rptPieCanvas" height="260"></canvas></div>
-              <div class="rpt-legend" id="rptPieLegend"></div>
+              <div class="rpt-card-head">
+                <div class="rpt-card-title">Top items</div>
+                <div class="rpt-card-note">by quantity sold</div>
+              </div>
+              <div class="rpt-rows" id="rptTopItems"></div>
             </div>
             <div class="rpt-card">
-              <div class="rpt-card-title">Items Sold — Quantity (Bar)</div>
-              <div class="rpt-canvas-wrap"><canvas id="rptBarCanvas" height="260"></canvas></div>
+              <div class="rpt-card-head">
+                <div class="rpt-card-title">Sales by category</div>
+                <div class="rpt-card-note">share of revenue</div>
+              </div>
+              <div class="rpt-rows" id="rptCategories"></div>
             </div>
           </div>
           <div class="rpt-card" style="margin-top:20px">
