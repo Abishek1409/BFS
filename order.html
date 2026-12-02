@@ -625,7 +625,9 @@
       const note = document.getElementById('itemNote').value.trim();
       const orderType = getToggleVal('orderTypeGroup') || 'Dine In';
       const sizeExtra = (size === 'Large') ? 10 : 0;
-      const unitPrice = currentItem.price + sizeExtra;
+      // Rs 5 extra for Take Away fresh juices below Rs 70 (same rule as billing, in menu-data.js)
+      const takeAwayExtra = typeof window.BFS_takeAwayExtra === 'function' ? window.BFS_takeAwayExtra(currentItem, orderType) : 0;
+      const unitPrice = currentItem.price + sizeExtra + takeAwayExtra;
 
       const parts = [];
       if (ice) parts.push(ice);

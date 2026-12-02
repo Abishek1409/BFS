@@ -1259,6 +1259,11 @@ function getToggleVal(rowId) {
   return sel ? sel.dataset.val : null;
 }
 
+// Rs 5 extra per glass for Take Away fresh juices priced below Rs 70 (rule lives in menu-data.js)
+function takeAwayExtraFor(menuItem, orderType) {
+  return typeof window.BFS_takeAwayExtra === 'function' ? window.BFS_takeAwayExtra(menuItem, orderType) : 0;
+}
+
 function addToBill() {
   if (!currentItem) return;
   const qty  = Math.max(1, parseInt(document.getElementById('modalQty').value) || 1);
@@ -1269,7 +1274,8 @@ function addToBill() {
   const size  = getToggleVal('sizeRow');
   const orderType = getToggleVal('orderTypeRow') || 'Dine In';
   const sizeExtra = (size === 'Large') ? 10 : 0;
-  const unitPrice = currentItem.price + sizeExtra;
+  const takeAwayExtra = takeAwayExtraFor(currentItem, orderType);
+  const unitPrice = currentItem.price + sizeExtra + takeAwayExtra;
 
   billItems.push({
     uid: Date.now() + Math.random(),
@@ -1278,6 +1284,7 @@ function addToBill() {
     price: unitPrice,
     qty,
     ice, sugar, size, note, orderType,
+    ...(takeAwayExtra ? { takeAwayExtra } : {}),
     total: unitPrice * qty
   });
 
@@ -1324,7 +1331,7 @@ function renderBill() {
     if (item.sugar && item.sugar !== 'Normal Sugar') parts.push(item.sugar);
     if (item.size  && item.size  !== 'Regular')      parts.push(item.size);
     if (item.note) parts.push(item.note);
-    parts.push(item.orderType || 'Dine In');
+    parts.push((item.orderType || 'Dine In') + (item.takeAwayExtra ? ' +\u20B9' + item.takeAwayExtra : ''));
     const prefCode = (item.ice || item.sugar) && typeof getPreferenceSymbol === 'function' ? getPreferenceSymbol(item) : '';
     const spec = (prefCode ? '<b>' + escMenu(prefCode) + '</b> &middot; ' : '') + parts.map(escMenu).join(' &middot; ');
     return `
@@ -3072,7 +3079,7 @@ function handleOrderSyncError(error) {
  * (+10 for Large, same as the billing popup). Items not on the menu keep the sent
  * price but are marked so the cashier checks them.
  */
-function verifyQrItemPrice(item) {
+function verifyQrItemPrice(item, fallbackOrderType) {
   var baseName = String(item.baseName || item.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
   var menuItem = (typeof menuItems !== 'undefined' ? menuItems : []).find(function(m) {
     return m && String(m.name).trim().toLowerCase() === baseName.toLowerCase();
@@ -3083,8 +3090,10 @@ function verifyQrItemPrice(item) {
     return { price: sent, qty: quantity, total: sent * quantity, priceUnverified: true };
   }
   var large = item.size === 'Large' || /\blarge\b/i.test(String(item.spec || '') + ' ' + String(item.name || ''));
-  var price = Number(menuItem.price) + (large ? 10 : 0);
-  return { price: price, qty: quantity, total: price * quantity, priceUnverified: false, emoji: menuItem.emoji };
+  var orderType = normalizeOrderType(item.orderType) || normalizeOrderType(fallbackOrderType) || 'Dine In';
+  var extra = takeAwayExtraFor(menuItem, orderType);
+  var price = Number(menuItem.price) + (large ? 10 : 0) + extra;
+  return { price: price, qty: quantity, total: price * quantity, priceUnverified: false, emoji: menuItem.emoji, takeAwayExtra: extra };
 }
 
 // QR orders may say "dine-in" / "takeaway"; bills use "Dine In" / "Take Away".
@@ -3098,7 +3107,7 @@ function normalizeOrderType(value) {
 function addQrOrder(order, orderId) {
   if (!order || !orderId || orderQueue.some(function(item) { return item.serverId === orderId; })) return;
   var orderItems = (order.items || []).map(function(item) {
-    var checked = verifyQrItemPrice(item);
+    var checked = verifyQrItemPrice(item, order.orderType);
     var quantity = checked.qty;
     var price = checked.price;
     return {
@@ -3114,6 +3123,7 @@ function addQrOrder(order, orderId) {
       size: item.size,
       note: item.note,
       orderType: normalizeOrderType(item.orderType) || normalizeOrderType(order.orderType) || 'Dine In',
+      ...(checked.takeAwayExtra ? { takeAwayExtra: checked.takeAwayExtra } : {}),
       spec: item.spec || 'Standard'
     };
   });
@@ -3156,7 +3166,7 @@ function getAmendmentItems(items, amendmentId, orderType) {
     return item && typeof item.name === 'string' && Number.isFinite(Number(item.price)) && Number(item.price) >= 0;
   }).map(function(item) {
     var normalized = normalizeQrItemPreferences(item);
-    var checked = verifyQrItemPrice(item);
+    var checked = verifyQrItemPrice(item, orderType);
     var qty = checked.qty;
     var price = checked.price;
     var parts = [];
@@ -3172,6 +3182,7 @@ function getAmendmentItems(items, amendmentId, orderType) {
       uid: Date.now() + Math.random(),
       amendmentId: amendmentId,
       orderType: normalizeOrderType(normalized.orderType) || normalizeOrderType(orderType) || 'Dine In',
+      takeAwayExtra: checked.takeAwayExtra || 0,
       spec: parts.join(', ') || 'Standard'
     });
   });

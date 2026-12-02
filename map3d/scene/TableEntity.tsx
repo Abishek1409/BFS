@@ -1,4 +1,4 @@
-// One table: wooden round-cornered top with a status-coloured inlay and floor glow, blended
+// One table: light pine top on folding X legs (like the shop), with a status-coloured inlay and floor glow, blended
 // over ~600 ms (Req 5.2, 5.3), hover lift + tooltip (Req 14.3), click to select (Req 7.1),
 // selection ring, pulse and the floating order card (items + total).
 import { RoundedBox } from '@react-three/drei/core/RoundedBox.js';
@@ -17,6 +17,9 @@ import { TableSetting } from './TableSetting.tsx';
 const TOP_Y = 0.75;
 const LERP_TAU = 0.12;      // seconds; 1 - e^(-0.6/0.12) ≈ 99 % at 600 ms
 const HOVER_LIFT = 0.05;
+/** X leg board length and lean for a table of depth d. */
+const LEG_LEN = (d: number) => Math.hypot(TOP_Y - 0.07, d * 0.8);
+const LEG_TILT = (d: number) => Math.atan2(d * 0.8, TOP_Y - 0.07);
 
 interface TableEntityProps {
   slot: TableSlot;
@@ -90,21 +93,27 @@ export function TableEntity({ slot, view, selected, pulseAt, reduced, onSelect, 
         <RoundedBox args={[w, 0.07, d]} radius={0.03} smoothness={3} position={[0, TOP_Y - 0.035, 0]}
           material={m.wood} castShadow receiveShadow />
         <mesh position={[0, TOP_Y + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} material={inlay}>
-          <planeGeometry args={[w * 0.72, d * 0.72]} />
+          <planeGeometry args={[w * 0.6, d * 0.55]} />
         </mesh>
-        {/* pedestal: column and base */}
-        <mesh position={[0, (TOP_Y - 0.07) / 2 + 0.04, 0]} material={m.woodDark} castShadow>
-          <cylinderGeometry args={[0.05, 0.08, TOP_Y - 0.11, 20]} />
+        {/* folding X legs at both ends, crossed boards seen from the side */}
+        {[-1, 1].map(sx => [-1, 1].map(sz => (
+          <mesh key={`${sx}${sz}`} position={[sx * (w / 2 - 0.1), (TOP_Y - 0.07) / 2, 0]}
+            rotation={[sz * LEG_TILT(d), 0, 0]} material={m.wood} castShadow>
+            <boxGeometry args={[0.045, LEG_LEN(d), 0.045]} />
+          </mesh>
+        )))}
+        {/* apron rails under the top and a stretcher low between the leg frames */}
+        {[-1, 1].map(sz => (
+          <mesh key={sz} position={[0, TOP_Y - 0.11, sz * (d / 2 - 0.08)]} material={m.wood}>
+            <boxGeometry args={[w - 0.14, 0.06, 0.03]} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.22, 0]} material={m.wood} castShadow>
+          <boxGeometry args={[w - 0.2, 0.04, 0.04]} />
         </mesh>
-        <mesh position={[0, 0.025, 0]} material={m.metal} castShadow receiveShadow>
-          <cylinderGeometry args={[0.3, 0.34, 0.05, 32]} />
-        </mesh>
-        {/* centrepiece: small vase with a flower */}
-        <mesh position={[0, TOP_Y + 0.06, 0]} material={m.glass}>
-          <cylinderGeometry args={[0.035, 0.045, 0.12, 16]} />
-        </mesh>
-        <mesh position={[0, TOP_Y + 0.15, 0]} material={m.leaf}>
-          <sphereGeometry args={[0.045, 12, 10]} />
+        {/* steel water bottle, as on every table in the shop */}
+        <mesh position={[w * 0.32, TOP_Y + 0.12, -d * 0.18]} material={m.pillar} castShadow>
+          <cylinderGeometry args={[0.035, 0.035, 0.24, 16]} />
         </mesh>
       </group>
       <TableSetting slot={slot} view={view} reduced={reduced} />

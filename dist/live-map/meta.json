@@ -33,7 +33,7 @@
       "format": "esm"
     },
     "map3d/lib/layout.ts": {
-      "bytes": 3712,
+      "bytes": 4089,
       "imports": [],
       "format": "esm"
     },
@@ -866,6 +866,42 @@
     "node_modules/@babel/runtime/helpers/esm/extends.js": {
       "bytes": 336,
       "imports": [],
+      "format": "esm"
+    },
+    "node_modules/@react-three/drei/helpers/deprecated.js": {
+      "bytes": 185,
+      "imports": [],
+      "format": "esm"
+    },
+    "node_modules/@react-three/drei/core/Instances.js": {
+      "bytes": 11399,
+      "imports": [
+        {
+          "path": "node_modules/@babel/runtime/helpers/esm/extends.js",
+          "kind": "import-statement",
+          "original": "@babel/runtime/helpers/esm/extends"
+        },
+        {
+          "path": "node_modules/three/build/three.module.js",
+          "kind": "import-statement",
+          "original": "three"
+        },
+        {
+          "path": "node_modules/react/index.js",
+          "kind": "import-statement",
+          "original": "react"
+        },
+        {
+          "path": "node_modules/@react-three/fiber/dist/react-three-fiber.esm.js",
+          "kind": "import-statement",
+          "original": "@react-three/fiber"
+        },
+        {
+          "path": "node_modules/@react-three/drei/helpers/deprecated.js",
+          "kind": "import-statement",
+          "original": "../helpers/deprecated.js"
+        }
+      ],
       "format": "esm"
     },
     "node_modules/three-stdlib/loaders/MD2Loader.js": {
@@ -5791,7 +5827,7 @@
       "format": "esm"
     },
     "map3d/scene/materials.ts": {
-      "bytes": 5087,
+      "bytes": 9294,
       "imports": [
         {
           "path": "node_modules/react/index.js",
@@ -5833,8 +5869,23 @@
       "format": "esm"
     },
     "map3d/scene/BillingCounter.tsx": {
-      "bytes": 1171,
+      "bytes": 4035,
       "imports": [
+        {
+          "path": "node_modules/@react-three/drei/core/Instances.js",
+          "kind": "import-statement",
+          "original": "@react-three/drei/core/Instances.js"
+        },
+        {
+          "path": "node_modules/react/index.js",
+          "kind": "import-statement",
+          "original": "react"
+        },
+        {
+          "path": "node_modules/three/build/three.module.js",
+          "kind": "import-statement",
+          "original": "three"
+        },
         {
           "path": "map3d/scene/CounterBase.tsx",
           "kind": "import-statement",
@@ -5946,42 +5997,6 @@
       ],
       "format": "esm"
     },
-    "node_modules/@react-three/drei/helpers/deprecated.js": {
-      "bytes": 185,
-      "imports": [],
-      "format": "esm"
-    },
-    "node_modules/@react-three/drei/core/Instances.js": {
-      "bytes": 11399,
-      "imports": [
-        {
-          "path": "node_modules/@babel/runtime/helpers/esm/extends.js",
-          "kind": "import-statement",
-          "original": "@babel/runtime/helpers/esm/extends"
-        },
-        {
-          "path": "node_modules/three/build/three.module.js",
-          "kind": "import-statement",
-          "original": "three"
-        },
-        {
-          "path": "node_modules/react/index.js",
-          "kind": "import-statement",
-          "original": "react"
-        },
-        {
-          "path": "node_modules/@react-three/fiber/dist/react-three-fiber.esm.js",
-          "kind": "import-statement",
-          "original": "@react-three/fiber"
-        },
-        {
-          "path": "node_modules/@react-three/drei/helpers/deprecated.js",
-          "kind": "import-statement",
-          "original": "../helpers/deprecated.js"
-        }
-      ],
-      "format": "esm"
-    },
     "node_modules/three/examples/jsm/utils/BufferGeometryUtils.js": {
       "bytes": 37712,
       "imports": [
@@ -5994,7 +6009,7 @@
       "format": "esm"
     },
     "map3d/scene/Chairs.tsx": {
-      "bytes": 2216,
+      "bytes": 2323,
       "imports": [
         {
           "path": "node_modules/@react-three/drei/core/Instances.js",
@@ -6035,12 +6050,17 @@
       "format": "esm"
     },
     "map3d/scene/Decor.tsx": {
-      "bytes": 12349,
+      "bytes": 18035,
       "imports": [
         {
           "path": "node_modules/react/index.js",
           "kind": "import-statement",
           "original": "react"
+        },
+        {
+          "path": "node_modules/@react-three/fiber/dist/react-three-fiber.esm.js",
+          "kind": "import-statement",
+          "original": "@react-three/fiber"
         },
         {
           "path": "node_modules/@react-three/drei/core/Instances.js",
@@ -6071,7 +6091,7 @@
       "format": "esm"
     },
     "map3d/scene/Floor.tsx": {
-      "bytes": 891,
+      "bytes": 441,
       "imports": [
         {
           "path": "map3d/lib/layout.ts",
@@ -6207,7 +6227,7 @@
       "format": "esm"
     },
     "map3d/scene/Lighting.tsx": {
-      "bytes": 3073,
+      "bytes": 3388,
       "imports": [
         {
           "path": "node_modules/@react-three/fiber/dist/react-three-fiber.esm.js",
@@ -6517,7 +6537,7 @@
       "format": "esm"
     },
     "map3d/scene/TableEntity.tsx": {
-      "bytes": 5032,
+      "bytes": 5595,
       "imports": [
         {
           "path": "node_modules/@react-three/drei/core/RoundedBox.js",
@@ -6578,7 +6598,7 @@
       "format": "esm"
     },
     "map3d/scene/Walls.tsx": {
-      "bytes": 2599,
+      "bytes": 2507,
       "imports": [
         {
           "path": "map3d/lib/layout.ts",
@@ -6599,7 +6619,7 @@
       "format": "esm"
     },
     "map3d/scene/ShopScene.tsx": {
-      "bytes": 4869,
+      "bytes": 4887,
       "imports": [
         {
           "path": "node_modules/@react-three/fiber/dist/react-three-fiber.esm.js",
@@ -6846,11 +6866,11 @@
     "dist/live-map/boot.js": {
       "imports": [
         {
-          "path": "dist/live-map/chunks/chunk-WGZYN6O4.js",
+          "path": "dist/live-map/chunks/chunk-XRQENY2Q.js",
           "kind": "import-statement"
         },
         {
-          "path": "dist/live-map/chunks/chunk-Q2BNBKWN.js",
+          "path": "dist/live-map/chunks/chunk-3P52PJ5X.js",
           "kind": "import-statement"
         },
         {
@@ -6874,19 +6894,19 @@
     "dist/live-map/app.js": {
       "imports": [
         {
-          "path": "dist/live-map/chunks/chunk-WGZYN6O4.js",
+          "path": "dist/live-map/chunks/chunk-XRQENY2Q.js",
           "kind": "import-statement"
         },
         {
-          "path": "dist/live-map/chunks/chunk-SYN2KH7A.js",
+          "path": "dist/live-map/chunks/chunk-7EB3VW6E.js",
           "kind": "import-statement"
         },
         {
-          "path": "dist/live-map/chunks/chunk-Q2BNBKWN.js",
+          "path": "dist/live-map/chunks/chunk-3P52PJ5X.js",
           "kind": "import-statement"
         },
         {
-          "path": "dist/live-map/chunks/ShopScene-6GPRGGQK.js",
+          "path": "dist/live-map/chunks/ShopScene-BTX5X4RP.js",
           "kind": "dynamic-import"
         }
       ],
@@ -6948,10 +6968,10 @@
       },
       "bytes": 21640
     },
-    "dist/live-map/chunks/chunk-WGZYN6O4.js": {
+    "dist/live-map/chunks/chunk-XRQENY2Q.js": {
       "imports": [
         {
-          "path": "dist/live-map/chunks/chunk-Q2BNBKWN.js",
+          "path": "dist/live-map/chunks/chunk-3P52PJ5X.js",
           "kind": "import-statement"
         }
       ],
@@ -6982,14 +7002,14 @@
       },
       "bytes": 2298
     },
-    "dist/live-map/chunks/ShopScene-6GPRGGQK.js": {
+    "dist/live-map/chunks/ShopScene-BTX5X4RP.js": {
       "imports": [
         {
-          "path": "dist/live-map/chunks/chunk-SYN2KH7A.js",
+          "path": "dist/live-map/chunks/chunk-7EB3VW6E.js",
           "kind": "import-statement"
         },
         {
-          "path": "dist/live-map/chunks/chunk-Q2BNBKWN.js",
+          "path": "dist/live-map/chunks/chunk-3P52PJ5X.js",
           "kind": "import-statement"
         }
       ],
@@ -7017,7 +7037,7 @@
           "bytesInOutput": 366365
         },
         "node_modules/three/build/three.core.js": {
-          "bytesInOutput": 377490
+          "bytesInOutput": 377488
         },
         "node_modules/zustand/esm/traditional.mjs": {
           "bytesInOutput": 308
@@ -7038,7 +7058,7 @@
           "bytesInOutput": 3173
         },
         "map3d/scene/ShopScene.tsx": {
-          "bytesInOutput": 1697
+          "bytesInOutput": 1706
         },
         "map3d/hooks/useReducedMotion.ts": {
           "bytesInOutput": 312
@@ -7052,6 +7072,15 @@
         "node_modules/@babel/runtime/helpers/esm/extends.js": {
           "bytesInOutput": 219
         },
+        "node_modules/@react-three/drei/core/Instances.js": {
+          "bytesInOutput": 3044
+        },
+        "node_modules/@react-three/drei/helpers/deprecated.js": {
+          "bytesInOutput": 36
+        },
+        "map3d/scene/BillingCounter.tsx": {
+          "bytesInOutput": 2648
+        },
         "node_modules/@react-three/drei/core/RoundedBox.js": {
           "bytesInOutput": 1048
         },
@@ -7059,13 +7088,10 @@
           "bytesInOutput": 1014
         },
         "map3d/scene/materials.ts": {
-          "bytesInOutput": 2310
+          "bytesInOutput": 4335
         },
         "map3d/scene/CounterBase.tsx": {
           "bytesInOutput": 1240
-        },
-        "map3d/scene/BillingCounter.tsx": {
-          "bytesInOutput": 744
         },
         "node_modules/@react-three/drei/core/CameraControls.js": {
           "bytesInOutput": 1833
@@ -7076,23 +7102,17 @@
         "map3d/scene/CameraRig.tsx": {
           "bytesInOutput": 1372
         },
-        "node_modules/@react-three/drei/core/Instances.js": {
-          "bytesInOutput": 3044
-        },
-        "node_modules/@react-three/drei/helpers/deprecated.js": {
-          "bytesInOutput": 36
-        },
         "map3d/scene/Chairs.tsx": {
-          "bytesInOutput": 886
+          "bytesInOutput": 919
         },
         "node_modules/three/examples/jsm/utils/BufferGeometryUtils.js": {
           "bytesInOutput": 3720
         },
         "map3d/scene/Decor.tsx": {
-          "bytesInOutput": 8232
+          "bytesInOutput": 11846
         },
         "map3d/scene/Floor.tsx": {
-          "bytesInOutput": 552
+          "bytesInOutput": 207
         },
         "map3d/scene/FrameGovernor.tsx": {
           "bytesInOutput": 284
@@ -7107,7 +7127,7 @@
           "bytesInOutput": 972
         },
         "map3d/scene/Lighting.tsx": {
-          "bytesInOutput": 1649
+          "bytesInOutput": 1855
         },
         "node_modules/three/examples/jsm/environments/RoomEnvironment.js": {
           "bytesInOutput": 1949
@@ -7125,7 +7145,7 @@
           "bytesInOutput": 3759
         },
         "map3d/scene/TableEntity.tsx": {
-          "bytesInOutput": 2390
+          "bytesInOutput": 2533
         },
         "map3d/scene/OrderPulse.tsx": {
           "bytesInOutput": 426
@@ -7143,15 +7163,15 @@
           "bytesInOutput": 4417
         },
         "map3d/scene/Walls.tsx": {
-          "bytesInOutput": 1435
+          "bytesInOutput": 1273
         }
       },
-      "bytes": 1033315
+      "bytes": 1040740
     },
-    "dist/live-map/chunks/chunk-SYN2KH7A.js": {
+    "dist/live-map/chunks/chunk-7EB3VW6E.js": {
       "imports": [
         {
-          "path": "dist/live-map/chunks/chunk-Q2BNBKWN.js",
+          "path": "dist/live-map/chunks/chunk-3P52PJ5X.js",
           "kind": "import-statement"
         }
       ],
@@ -7231,7 +7251,7 @@
       },
       "bytes": 226628
     },
-    "dist/live-map/chunks/chunk-Q2BNBKWN.js": {
+    "dist/live-map/chunks/chunk-3P52PJ5X.js": {
       "imports": [],
       "exports": [
         "a",
@@ -7254,7 +7274,7 @@
       ],
       "inputs": {
         "map3d/lib/layout.ts": {
-          "bytesInOutput": 1117
+          "bytesInOutput": 1123
         },
         "map3d/lib/orders.ts": {
           "bytesInOutput": 1353
@@ -7263,7 +7283,7 @@
           "bytesInOutput": 1117
         }
       },
-      "bytes": 4431
+      "bytes": 4437
     },
     "dist/live-map/boot.css": {
       "imports": [],

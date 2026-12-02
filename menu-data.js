@@ -156,6 +156,20 @@
       .map(function (x) { return x.it; });
   }
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = { MENU: MENU, CAT_ICONS: CAT_ICONS, sortMenu: sortMenu };
-  if (root) { root.BFS_MENU = MENU; root.BFS_CAT_ICONS = CAT_ICONS; root.BFS_sortMenu = sortMenu; }
+  /**
+   * Take Away charge: a fresh juice whose menu price is below Rs 70 costs Rs 5 more
+   * per glass when it is Take Away. Pass the menu item (with cat and base price) and
+   * the order type. Returns the extra rupees per unit (0 or 5).
+   */
+  var TAKEAWAY_JUICE_EXTRA = 5;
+  var TAKEAWAY_JUICE_LIMIT = 70;
+  function takeAwayExtra(menuItem, orderType) {
+    if (!menuItem || orderType !== 'Take Away') return 0;
+    if (String(menuItem.cat || '').toLowerCase() !== 'fresh juices') return 0;
+    var base = Number(menuItem.price);
+    return isFinite(base) && base < TAKEAWAY_JUICE_LIMIT ? TAKEAWAY_JUICE_EXTRA : 0;
+  }
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = { MENU: MENU, CAT_ICONS: CAT_ICONS, sortMenu: sortMenu, takeAwayExtra: takeAwayExtra };
+  if (root) { root.BFS_MENU = MENU; root.BFS_CAT_ICONS = CAT_ICONS; root.BFS_sortMenu = sortMenu; root.BFS_takeAwayExtra = takeAwayExtra; }
 })(typeof window !== 'undefined' ? window : null);

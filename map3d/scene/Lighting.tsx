@@ -67,11 +67,14 @@ export function Lighting() {
         shadow-camera-far={40}
       />
       <directionalLight position={[-8, 6, -6]} intensity={0.5} color="#9fc4ff" />
-      {/* the shop's own lamps: always on, and the main light after dark */}
-      <pointLight position={[0, 2.4, 0.3]} intensity={6 + 4 * night} distance={9} decay={2} color="#ffb870" />
-      <pointLight position={[-3, 2.3, 0.3]} intensity={4 + 3 * night} distance={6} decay={2} color="#ffc488" />
-      <pointLight position={[3, 2.3, 0.3]} intensity={4 + 3 * night} distance={6} decay={2} color="#ffc488" />
-      <pointLight position={[0, 2.2, -3.6]} intensity={3.5 + 2 * night} distance={8} decay={2} color="#fff0d8" />
+      {/* the shop's white LED strips: always on, and the main light after dark */}
+      <pointLight position={[-2.7, 2.8, 0.3]} intensity={6 + 4 * night} distance={9} decay={2} color="#eef3ff" />
+      <pointLight position={[2.7, 2.8, 0.3]} intensity={6 + 4 * night} distance={9} decay={2} color="#eef3ff" />
+      <pointLight position={[0, 2.8, -3.1]} intensity={5 + 3 * night} distance={8} decay={2} color="#f4f7ff" />
+      <pointLight position={[0, 2.8, 3.8]} intensity={4 + 3 * night} distance={8} decay={2} color="#f4f7ff" />
+      {/* warm wash on the gold walls from the LED strips along their tops */}
+      <pointLight position={[-6.3, 2.1, 0]} intensity={2.5 + 2 * night} distance={6} decay={2} color="#ffd9a0" />
+      <pointLight position={[6.3, 2.1, 0]} intensity={2.5 + 2 * night} distance={6} decay={2} color="#ffd9a0" />
     </>
   );
 }

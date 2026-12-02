@@ -33,18 +33,22 @@ export interface ShopLayout {
 
 const FLOOR_W = 14;
 const FLOOR_D = 10;
-const TABLE_SIZE: Vec2 = [1.2, 1.2];
-const CHAIR_GAP = 0.95;      // chair centre distance from table centre
+// Like the shop: light pine rectangular tables on folding X legs, with slatted
+// stools along both long sides (two per side).
+const TABLE_SIZE: Vec2 = [1.3, 0.8];
+const STOOL_GAP = 0.66;      // stool centre distance from the table centre line (z)
+const STOOL_SPREAD = 0.33;   // stool offset from the table centre (x)
 const SEATS = [4, 4, 2, 2, 6, 6, 2, 2];
-const TABLE_X = [-4.5, -1.5, 1.5, 4.5];
-const TABLE_Z = [-1.2, 1.8]; // back row, front row
+const TABLE_X = [-4.3, -1.45, 1.4, 4.2];
+const TABLE_Z = [-1.2, 1.7]; // back row, front row
 
+/** Stools facing the table; the first ones are on opposite sides so a pair sits face to face. */
 function chairsAround([x, z]: Vec2): TableSlot['chairs'] {
   return [
-    { position: [x, z - CHAIR_GAP], rotation: 0 },
-    { position: [x + CHAIR_GAP, z], rotation: -Math.PI / 2 },
-    { position: [x, z + CHAIR_GAP], rotation: Math.PI },
-    { position: [x - CHAIR_GAP, z], rotation: Math.PI / 2 },
+    { position: [x - STOOL_SPREAD, z - STOOL_GAP], rotation: 0 },
+    { position: [x + STOOL_SPREAD, z + STOOL_GAP], rotation: Math.PI },
+    { position: [x + STOOL_SPREAD, z - STOOL_GAP], rotation: 0 },
+    { position: [x - STOOL_SPREAD, z + STOOL_GAP], rotation: Math.PI },
   ];
 }
 
@@ -56,15 +60,15 @@ const tables: TableSlot[] = SEATS.map((seats, i) => {
 
 const hw = FLOOR_W / 2;
 const hd = FLOOR_D / 2;
-const WALL_H = 1.6;        // side walls stay low so the camera sees in (cutaway)
-const BACK_WALL_H = 2.7;   // full-height back wall carries the menu board and shelves
+const WALL_H = 2.3;        // gold side walls, cut a little below the ceiling so the camera sees in
+const BACK_WALL_H = 3.0;   // full-height back wall with curtains and the TV screens
 const WALL_T = 0.2;
 
 export const SHOP_LAYOUT: ShopLayout = {
   floor: { width: FLOOR_W, depth: FLOOR_D },
   tables,
   counters: [
-    { id: 'billing', label: 'Billing', position: [0, 3.9], size: [3, 0.8], height: 1 },
+    { id: 'billing', label: 'Billing', position: [4.3, 3.95], size: [2.8, 0.7], height: 1 },
     { id: 'juice', label: 'Juice station', position: [-4.5, -4], size: [4, 1], height: 1 },
     { id: 'snack', label: 'Snack counter', position: [4.5, -4], size: [4, 1], height: 1 },
   ],

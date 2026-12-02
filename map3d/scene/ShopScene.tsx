@@ -66,7 +66,7 @@ function ShopContents({ store, reduced }: { store: LiveStore; reduced: boolean }
     <>
       <Floor />
       <Walls />
-      <Decor />
+      <Decor reduced={reduced} />
       <Chairs />
       <BillingCounter />
       <JuiceStation pouring={preparing} reduced={reduced} />
