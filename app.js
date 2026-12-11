@@ -1027,6 +1027,7 @@ function init() {
     const draft = JSON.parse(safeGetStorage('bfsDraftBill') || '[]');
     if (Array.isArray(draft)) billItems = draft;
   } catch (e) { /* ignore a broken draft */ }
+  selectedTable = normalizeTableNo(safeGetStorage('bfsDraftTable') || '');
   renderBill();
 
   initMenuFromInventory();
@@ -1035,10 +1036,11 @@ function init() {
   renderQueue();
   if (window.ShopAuth && window.firebaseConfig) {
     setQrConnection('Shop sign-in needed', false);
-    ShopAuth.whenShop(function () { connectOrderServer(); startMenuStockSync(); });
+    ShopAuth.whenShop(function () { connectOrderServer(); startMenuStockSync(); loadBillTables(); });
   } else {
     connectOrderServer();
     startMenuStockSync();
+    loadBillTables();
   }
 }
 
@@ -1310,6 +1312,67 @@ function flashCard(itemId, qty) {
   }, 900);
 }
 
+/* ===== TABLE PICKER ===== */
+// Same tables as the Live Map (map3d/lib/layout.ts). Replaced by liveMap/tables when Firebase has them.
+var billTables = ['1', '2', '3', '4', '5', '6', '7', '8'];
+var selectedTable = '';
+
+/** "T3", "Table 3", " 03 " -> "3"; anything else is returned trimmed. Matches normalizeTable in map3d/lib/orders.ts. */
+function normalizeTableNo(v) {
+  var s = v == null ? '' : String(v).trim();
+  var m = /^(?:table|tbl|t)?\s*[-#:.]?\s*0*(\d+)$/i.exec(s);
+  return m ? m[1] : s;
+}
+
+/** Table of a queued order: QR orders carry it, manual bills carry it or a "Table 3" customer name. */
+function queueOrderTable(o) {
+  if (!o) return '';
+  if (o.table != null && o.table !== '') return normalizeTableNo(o.table);
+  var m = o.source !== 'qr' && /^\s*(?:table|tbl|t)\s*[-#:.]?\s*0*(\d+)\s*$/i.exec(o.customer || '');
+  return m ? m[1] : '';
+}
+
+function selectTable(table) {
+  selectedTable = table ? normalizeTableNo(table) : '';
+  safeSetStorage('bfsDraftTable', selectedTable);
+  renderTablePicker();
+}
+
+function renderTablePicker() {
+  var row = document.getElementById('tablePicker');
+  if (!row) return;
+  // Adding items to a queued order keeps that order's table
+  var locked = !!addOnOrderId;
+  var busy = {};
+  orderQueue.forEach(function(o) {
+    var t = !o.payMethod && queueOrderTable(o);
+    if (t) busy[t] = true;
+  });
+  row.innerHTML = [''].concat(billTables).map(function(t) {
+    var cls = 'table-chip' + (t === selectedTable ? ' selected' : '') + (t && busy[t] ? ' busy' : '');
+    var title = !t ? 'No table (takeaway or counter)' : busy[t] ? 'Table ' + t + ' has an unpaid bill' : 'Table ' + t;
+    return '<button type="button" class="' + cls + '" title="' + escapeQueueText(title) + '"' +
+      ' aria-pressed="' + (t === selectedTable) + '"' + (locked ? ' disabled' : '') +
+      ' onclick="selectTable(\'' + escapeQueueText(t) + '\')">' + (t ? escapeQueueText(t) : 'None') + '</button>';
+  }).join('');
+}
+
+/** Use the shop's table list from the Live Map when Firebase has one. */
+function loadBillTables() {
+  if (!window.firebaseConfig || typeof firebase === 'undefined' || !firebase.apps || !firebase.apps.length) return;
+  firebase.database().ref('liveMap/tables').once('value').then(function(snap) {
+    var v = snap.val();
+    if (!v || typeof v !== 'object') return;
+    var list = Object.keys(v).map(function(k) {
+      return normalizeTableNo(v[k] && v[k].number != null ? v[k].number : k);
+    }).filter(Boolean);
+    if (!list.length) return;
+    list.sort(function(a, b) { return (Number(a) || 0) - (Number(b) || 0) || a.localeCompare(b); });
+    billTables = list.filter(function(t, i) { return list.indexOf(t) === i; });
+    renderTablePicker();
+  }).catch(function() { /* keep the default tables */ });
+}
+
 function renderBill() {
   const list     = document.getElementById('billItemsList');
   const totalsEl = document.getElementById('billTotals');
@@ -1317,6 +1380,7 @@ function renderBill() {
   // Keep the open bill when the cashier switches to another page and back
   safeSetStorage('bfsDraftBill', JSON.stringify(addOnOrderId ? [] : billItems));
   updateAddOnBanner();
+  renderTablePicker();
 
   if (billItems.length === 0) {
     list.innerHTML = `<div class="empty-bill"><span class="icon">&#x1F6D2;</span>No items yet. Tap any menu item to add.</div>`;
@@ -1409,6 +1473,7 @@ function clearBill() {
   billItems = [];
   const custEl = document.getElementById('customerName');
   if (custEl) custEl.value = '';
+  selectTable('');
   renderBill();
 }
 
@@ -2186,7 +2251,8 @@ async function printBill(mode) {
 
     // Collect bill data from UI
     const billNo = document.getElementById('billNoInput').value;
-    const customer = document.getElementById('customerName').value.trim();
+    const table = selectedTable;
+    const customer = document.getElementById('customerName').value.trim() || (table ? 'Table ' + table : '');
     const now = new Date();
     
     // Calculate subtotal and grand total
@@ -2219,6 +2285,7 @@ async function printBill(mode) {
     const billData = {
       billNo: billNo,
       customerName: customer,
+      table: table,
       items: itemsSnapshot,
       subtotal: grandTotalAmount,
       grandTotal: grandTotalAmount,
@@ -2307,7 +2374,8 @@ async function printBill(mode) {
 function collectBillData() {
   ensureTodayBillCounter(); // page left open past midnight: restart at 100
   const billNo = document.getElementById('billNoInput').value;
-  const customer = document.getElementById('customerName').value.trim();
+  const table = selectedTable;
+  const customer = document.getElementById('customerName').value.trim() || (table ? 'Table ' + table : '');
   const grandTotal = billItems.reduce((s, i) => s + i.total, 0);
   const items = billItems.map(function(it) {
     var parts = [];
@@ -2324,7 +2392,7 @@ function collectBillData() {
       ...(it.amendmentId ? { amendmentId: it.amendmentId } : {})
     };
   });
-  return { billNo, customerName: customer, items, subtotal: grandTotal, grandTotal, date: new Date() };
+  return { billNo, customerName: customer, table, items, subtotal: grandTotal, grandTotal, date: new Date() };
 }
 
 /**
@@ -2434,7 +2502,7 @@ function finishBill(billData, wasPrinted, orderIdOverride) {
     renderQueue();
   } else {
     addToQueue(billData.billNo, billData.customerName, billData.grandTotal, billData.items,
-      wasPrinted ? Date.now() : null);
+      wasPrinted ? Date.now() : null, billData.table);
   }
 }
 
@@ -2450,7 +2518,7 @@ function finishBill(billData, wasPrinted, orderIdOverride) {
  */
 function saveBillToHistory(billNo, amount, items, customer, formatType, wasPrinted) {
   var qrOrderId = activeQrOrderId;
-  var billData = { billNo: billNo, customerName: customer, grandTotal: amount, items: items };
+  var billData = { billNo: billNo, customerName: customer, table: selectedTable, grandTotal: amount, items: items };
   if (!window.BillHistory) {
     showErrorToast('History unavailable', 'Could not save this bill to history.');
     finishBill(billData, wasPrinted !== false, qrOrderId);
@@ -2724,6 +2792,7 @@ function clearCurrentBill() {
   advanceBillCounter();
   const custEl = document.getElementById('customerName');
   if (custEl) custEl.value = '';
+  selectTable('');
   renderBill();
 }
 
@@ -3414,6 +3483,7 @@ function loadQrOrder(serverId) {
   activeQrOrderId = serverId;
   document.getElementById('billNoInput').value = document.getElementById('billNoInput').value || String(BILL_START_NUMBER);
   document.getElementById('customerName').value = 'Table ' + order.table;
+  selectTable(order.table);
   renderBill();
   printBill();
 }
@@ -3424,13 +3494,14 @@ function setQrOrderStatus(serverId, status) {
     .catch(function(error) { console.error('Could not update QR order status:', error); });
 }
 
-function addToQueue(billNo, customer, amount, items, printedAt) {
+function addToQueue(billNo, customer, amount, items, printedAt, table) {
   var now = new Date();
   orderQueue.push({
     id: Date.now(),
     source: 'manual',
     billNo: billNo,
     customer: customer || '',
+    table: table ? normalizeTableNo(table) : '',
     amount: amount,
     items: items || [],
     placedAt: now.getTime(),
@@ -3463,6 +3534,7 @@ function formatQueueTime(timestamp) {
 }
 
 function renderQueue() {
+  renderTablePicker(); // busy tables follow the queue
   // The Live Map shows tables from this queue too (billed tables waiting for Cash / GPay).
   try { window.dispatchEvent(new Event('bfs:queue-changed')); } catch (e) { /* map is optional */ }
   var list = document.getElementById('oqList');
@@ -3487,7 +3559,9 @@ function renderQueue() {
       : '#' + escapeQueueText(o.billNo);
 
     var meta = [];
-    if (o.customer && !isQr) meta.push(escapeQueueText(o.customer));
+    var rowTable = !isQr && queueOrderTable(o);
+    if (rowTable) meta.push('Table ' + escapeQueueText(rowTable));
+    if (o.customer && !isQr && o.customer !== 'Table ' + rowTable) meta.push(escapeQueueText(o.customer));
     if (isQr) meta.push('QR' + (o.orderNo ? ' ' + escapeQueueText(o.orderNo) : ''));
     meta.push(escapeQueueText(formatQueueTime(o.placedAt || Date.now())));
     if (o.printedAt) meta.push('Printed ' + escapeQueueText(formatQueueTime(o.printedAt)));

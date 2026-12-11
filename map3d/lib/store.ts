@@ -58,7 +58,8 @@ export function queueOrders(queue: unknown, t: number): Map<string, ProgressReco
   if (!Array.isArray(queue)) return out;
   for (const row of queue) {
     if (!isObj(row) || row.payMethod) continue;                 // paid rows are done
-    const table = row.source === 'qr' ? normalizeTable(row.table) : tableFromName(row.customer);
+    // Manual bills carry the table picked on the billing page; older ones only a "Table 3" customer name.
+    const table = row.source === 'qr' ? normalizeTable(row.table) : normalizeTable(row.table) || tableFromName(row.customer);
     if (!table) continue;
     const items = (Array.isArray(row.items) ? row.items : []).map(normalizeItem).filter((i): i is NonNullable<typeof i> => i !== null);
     const billNo = row.billNo != null && row.billNo !== '' ? String(row.billNo) : undefined;

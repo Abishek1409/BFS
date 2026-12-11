@@ -29,6 +29,15 @@ test('paid rows and rows without a table are ignored; manual "Table 3" bills cou
   assert.equal(tableFromName('Tablet'), '');
 });
 
+test('manual bill with a table picked on the billing page keeps that table busy', () => {
+  const q = queueOrders([
+    { id: 5, source: 'manual', customer: 'Ravi', table: '6', billNo: '121', amount: 80, items: [] },
+    { id: 6, source: 'manual', customer: '', table: '', billNo: '122', items: [] },
+  ], 5000);
+  assert.deepEqual([...q.values()].map(p => p.table), ['6']);
+  assert.equal(deriveTableStatus(table('6'), [...q.values()]).status, 'needs_bill');
+});
+
 test('items without their own type take the order type', () => {
   const o = normalizeOrder({ table: '2', timestamp: 1, orderType: 'takeaway', items: [{ name: 'Tea', qty: 1, price: 15 }] })!;
   assert.equal(o.items[0].takeaway, true);

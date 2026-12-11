@@ -6,12 +6,12 @@
       "format": "esm"
     },
     "map3d/lib/orders.ts": {
-      "bytes": 4089,
+      "bytes": 4194,
       "imports": [],
       "format": "esm"
     },
     "map3d/lib/progress.ts": {
-      "bytes": 3309,
+      "bytes": 3385,
       "imports": [
         {
           "path": "map3d/lib/orders.ts",
@@ -33,12 +33,12 @@
       "format": "esm"
     },
     "map3d/lib/layout.ts": {
-      "bytes": 4089,
+      "bytes": 4190,
       "imports": [],
       "format": "esm"
     },
     "map3d/lib/recorder.ts": {
-      "bytes": 6774,
+      "bytes": 6928,
       "imports": [
         {
           "path": "map3d/lib/counters.ts",
@@ -176,7 +176,7 @@
       "format": "esm"
     },
     "map3d/lib/status.ts": {
-      "bytes": 2224,
+      "bytes": 2276,
       "imports": [
         {
           "path": "map3d/lib/orders.ts",
@@ -192,7 +192,7 @@
       "format": "esm"
     },
     "map3d/lib/store.ts": {
-      "bytes": 18490,
+      "bytes": 19075,
       "imports": [
         {
           "path": "map3d/lib/counters.ts",
@@ -281,7 +281,7 @@
       "format": "esm"
     },
     "map3d/ui/LiveMapContext.tsx": {
-      "bytes": 2142,
+      "bytes": 2203,
       "imports": [
         {
           "path": "node_modules/react/index.js",
@@ -313,7 +313,7 @@
       "format": "cjs"
     },
     "map3d/ui/ListView.tsx": {
-      "bytes": 2138,
+      "bytes": 2187,
       "imports": [
         {
           "path": "map3d/hooks/useNow.ts",
@@ -443,7 +443,7 @@
       "format": "esm"
     },
     "map3d/ui/OrderPanel.tsx": {
-      "bytes": 4404,
+      "bytes": 4504,
       "imports": [
         {
           "path": "map3d/hooks/useNow.ts",
@@ -571,7 +571,7 @@
       "format": "esm"
     },
     "map3d/ui/TopBar.tsx": {
-      "bytes": 3275,
+      "bytes": 3353,
       "imports": [
         {
           "path": "node_modules/react/index.js",
@@ -5827,7 +5827,7 @@
       "format": "esm"
     },
     "map3d/scene/materials.ts": {
-      "bytes": 9294,
+      "bytes": 9496,
       "imports": [
         {
           "path": "node_modules/react/index.js",
@@ -5869,7 +5869,7 @@
       "format": "esm"
     },
     "map3d/scene/BillingCounter.tsx": {
-      "bytes": 4035,
+      "bytes": 4122,
       "imports": [
         {
           "path": "node_modules/@react-three/drei/core/Instances.js",
@@ -5957,7 +5957,7 @@
       "format": "esm"
     },
     "map3d/scene/CameraRig.tsx": {
-      "bytes": 3962,
+      "bytes": 4075,
       "imports": [
         {
           "path": "node_modules/@react-three/drei/core/CameraControls.js",
@@ -6009,7 +6009,7 @@
       "format": "esm"
     },
     "map3d/scene/Chairs.tsx": {
-      "bytes": 2323,
+      "bytes": 2375,
       "imports": [
         {
           "path": "node_modules/@react-three/drei/core/Instances.js",
@@ -6050,7 +6050,7 @@
       "format": "esm"
     },
     "map3d/scene/Decor.tsx": {
-      "bytes": 18035,
+      "bytes": 18472,
       "imports": [
         {
           "path": "node_modules/react/index.js",
@@ -6091,7 +6091,7 @@
       "format": "esm"
     },
     "map3d/scene/Floor.tsx": {
-      "bytes": 441,
+      "bytes": 456,
       "imports": [
         {
           "path": "map3d/lib/layout.ts",
@@ -6227,7 +6227,7 @@
       "format": "esm"
     },
     "map3d/scene/Lighting.tsx": {
-      "bytes": 3388,
+      "bytes": 3468,
       "imports": [
         {
           "path": "node_modules/@react-three/fiber/dist/react-three-fiber.esm.js",
@@ -6315,7 +6315,7 @@
       "format": "esm"
     },
     "map3d/scene/People.tsx": {
-      "bytes": 6698,
+      "bytes": 6840,
       "imports": [
         {
           "path": "node_modules/@react-three/fiber/dist/react-three-fiber.esm.js",
@@ -6341,7 +6341,7 @@
       "format": "esm"
     },
     "map3d/scene/StaffFigure.tsx": {
-      "bytes": 5869,
+      "bytes": 6003,
       "imports": [
         {
           "path": "node_modules/@react-three/fiber/dist/react-three-fiber.esm.js",
@@ -6465,7 +6465,7 @@
       "format": "esm"
     },
     "map3d/scene/StatusMarker.tsx": {
-      "bytes": 2939,
+      "bytes": 3004,
       "imports": [
         {
           "path": "node_modules/@react-three/drei/web/Html.js",
@@ -6501,7 +6501,7 @@
       "format": "esm"
     },
     "map3d/scene/TableSetting.tsx": {
-      "bytes": 7118,
+      "bytes": 7284,
       "imports": [
         {
           "path": "node_modules/react/index.js",
@@ -6537,7 +6537,7 @@
       "format": "esm"
     },
     "map3d/scene/TableEntity.tsx": {
-      "bytes": 5595,
+      "bytes": 5720,
       "imports": [
         {
           "path": "node_modules/@react-three/drei/core/RoundedBox.js",
@@ -6598,7 +6598,7 @@
       "format": "esm"
     },
     "map3d/scene/Walls.tsx": {
-      "bytes": 2507,
+      "bytes": 2564,
       "imports": [
         {
           "path": "map3d/lib/layout.ts",
@@ -6619,7 +6619,7 @@
       "format": "esm"
     },
     "map3d/scene/ShopScene.tsx": {
-      "bytes": 4887,
+      "bytes": 4999,
       "imports": [
         {
           "path": "node_modules/@react-three/fiber/dist/react-three-fiber.esm.js",
@@ -6735,7 +6735,7 @@
       "format": "esm"
     },
     "map3d/ui/LiveMapApp.tsx": {
-      "bytes": 4690,
+      "bytes": 4803,
       "imports": [
         {
           "path": "node_modules/react/index.js",
@@ -6796,7 +6796,7 @@
       "format": "esm"
     },
     "map3d/ui/live-map.css": {
-      "bytes": 15112,
+      "bytes": 15401,
       "imports": []
     },
     "map3d/app.tsx": {
@@ -6836,7 +6836,7 @@
       "format": "esm"
     },
     "map3d/boot.ts": {
-      "bytes": 6190,
+      "bytes": 6345,
       "imports": [
         {
           "path": "map3d/lib/firebase.ts",
@@ -6921,7 +6921,7 @@
           "bytesInOutput": 271
         },
         "map3d/lib/store.ts": {
-          "bytesInOutput": 6412
+          "bytesInOutput": 6425
         },
         "map3d/ui/LiveMapApp.tsx": {
           "bytesInOutput": 2044
@@ -6966,7 +6966,7 @@
           "bytesInOutput": 0
         }
       },
-      "bytes": 21640
+      "bytes": 21653
     },
     "dist/live-map/chunks/chunk-XRQENY2Q.js": {
       "imports": [

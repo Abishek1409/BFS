@@ -441,6 +441,29 @@
     .customer-row input::placeholder { color: rgba(190, 255, 225, 0.55); }
     .customer-row input:focus { border-color: var(--accent); background: rgba(255, 255, 255, 0.65); }
 
+    /* Table picker under the customer name */
+    .table-row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 16px; border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.15));
+    }
+    .table-row-label { font-size: .8rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    .table-picker { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+    .table-chip {
+      position: relative; min-width: 36px; height: 32px; padding: 0 10px;
+      border: 1px solid var(--line, rgba(190, 255, 225, 0.35)); border-radius: 6px;
+      background: transparent; color: var(--text); font: inherit; font-size: .85rem; font-weight: 600;
+      cursor: pointer; transition: border-color .15s, background-color .15s, color .15s;
+    }
+    .table-chip:hover:not(:disabled) { border-color: var(--gold, var(--accent)); }
+    .table-chip:focus-visible { outline: 2px solid var(--gold, var(--accent)); outline-offset: 2px; }
+    .table-chip.selected { background: var(--gold, var(--accent)); border-color: var(--gold, var(--accent)); color: #111; }
+    .table-chip:disabled { opacity: .45; cursor: not-allowed; }
+    /* Table with an unpaid bill: small dot, still selectable for a second bill */
+    .table-chip.busy::after {
+      content: ''; position: absolute; top: 3px; right: 3px;
+      width: 6px; height: 6px; border-radius: 50%; background: #e0794c;
+    }
+
     .bill-items-list { flex: 1; overflow-y: auto; max-height: 40vh; padding: 12px; border-bottom: 1px solid var(--border); background: transparent; }
     .bill-items-list .empty-bill { background: transparent; }
     .bill-items-list { background: linear-gradient(180deg, rgba(46,125,79,0.02), transparent); border-radius: 8px; }

@@ -286,6 +286,23 @@ const KITCHEN_PRINT_WIDTH_576 = [GS, 0x57, 0x40, 0x02];  // GS W: 576 dots (72mm
  * @param {Object} billData - Bill information
  * @returns {Array<number>} ESC/POS bytes
  */
+/**
+ * Bold "TABLE 3" line, then "Customer: Ravi". The customer line is left out when it only repeats the table.
+ */
+function buildTableAndCustomerLines(billData) {
+  const table = billData.table != null ? String(billData.table).trim() : '';
+  const customer = billData.customerName ? String(billData.customerName).trim() : '';
+  const out = [];
+  if (table) {
+    out.push(...CMD.BOLD_ON, ...CMD.FONT_LARGE, ...encodeText(`TABLE ${table}`.substring(0, 24)),
+      ...CMD.LINE_FEED, ...resetEmphasis());
+  }
+  if (customer && customer !== 'Table ' + table) {
+    out.push(...encodeText(`Customer: ${customer}`.substring(0, PAPER_WIDTH_80MM)), ...CMD.LINE_FEED);
+  }
+  return out;
+}
+
 function buildOrderTypeLine(billData) {
   const label = getOrderTypeLabel(billData);
   if (!label) return [];
@@ -397,10 +414,8 @@ function generateKitchenTicket(billData) {
   addBytes(buildDateTimeLine(billData.date));
   
   // Customer name if provided
-  if (billData.customerName && billData.customerName.trim() !== '') {
-    addText(`Customer: ${billData.customerName}`.substring(0, PAPER_WIDTH_80MM));
-    addLF();
-  }
+  addBytes(CMD.ALIGN_LEFT);
+  addBytes(buildTableAndCustomerLines(billData));
   
   addText(createLine('-'));
   addLF();
@@ -522,10 +537,8 @@ function generateCustomerReceipt(billData) {
   addBytes(CMD.ALIGN_LEFT);
   addBytes(buildDateTimeLine(billData.date));
   
-  if (billData.customerName && billData.customerName.trim() !== '') {
-    addText(`Customer: ${billData.customerName}`.substring(0, PAPER_WIDTH_80MM));
-    addLF();
-  }
+  addBytes(CMD.ALIGN_LEFT);
+  addBytes(buildTableAndCustomerLines(billData));
   
   addText(createLine('='));
   addLF();
