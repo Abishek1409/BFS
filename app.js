@@ -1036,11 +1036,10 @@ function init() {
   renderQueue();
   if (window.ShopAuth && window.firebaseConfig) {
     setQrConnection('Shop sign-in needed', false);
-    ShopAuth.whenShop(function () { connectOrderServer(); startMenuStockSync(); loadBillTables(); });
+    ShopAuth.whenShop(function () { connectOrderServer(); startMenuStockSync(); });
   } else {
     connectOrderServer();
     startMenuStockSync();
-    loadBillTables();
   }
 }
 
@@ -1313,7 +1312,8 @@ function flashCard(itemId, qty) {
 }
 
 /* ===== TABLE PICKER ===== */
-// Same tables as the Live Map (map3d/lib/layout.ts). Replaced by liveMap/tables when Firebase has them.
+// Same tables as the Live Map (map3d/lib/layout.ts). liveMap/tables in Firebase only holds
+// the tables used so far (their occupied flag), so it is not the table list.
 var billTables = ['1', '2', '3', '4', '5', '6', '7', '8'];
 var selectedTable = '';
 
@@ -1355,22 +1355,6 @@ function renderTablePicker() {
       ' aria-pressed="' + (t === selectedTable) + '"' + (locked ? ' disabled' : '') +
       ' onclick="selectTable(\'' + escapeQueueText(t) + '\')">' + (t ? escapeQueueText(t) : 'None') + '</button>';
   }).join('');
-}
-
-/** Use the shop's table list from the Live Map when Firebase has one. */
-function loadBillTables() {
-  if (!window.firebaseConfig || typeof firebase === 'undefined' || !firebase.apps || !firebase.apps.length) return;
-  firebase.database().ref('liveMap/tables').once('value').then(function(snap) {
-    var v = snap.val();
-    if (!v || typeof v !== 'object') return;
-    var list = Object.keys(v).map(function(k) {
-      return normalizeTableNo(v[k] && v[k].number != null ? v[k].number : k);
-    }).filter(Boolean);
-    if (!list.length) return;
-    list.sort(function(a, b) { return (Number(a) || 0) - (Number(b) || 0) || a.localeCompare(b); });
-    billTables = list.filter(function(t, i) { return list.indexOf(t) === i; });
-    renderTablePicker();
-  }).catch(function() { /* keep the default tables */ });
 }
 
 function renderBill() {
