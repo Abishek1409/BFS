@@ -78,15 +78,33 @@
 </div>
 
 <!-- ITEM MODAL -->
+<!-- EDIT A BILL WAITING IN THE ORDERS QUEUE -->
+<div class="overlay" id="editOrderOverlay">
+  <div class="modal edit-order-modal">
+    <h3 id="editOrderTitle">Edit Bill</h3>
+    <div class="modal-price" id="editOrderTotal">&#x20B9;0</div>
+    <div class="edit-order-list" id="editOrderList"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeEditOrder()">Cancel</button>
+      <button class="btn btn-secondary" id="editOrderPrintBtn" onclick="saveEditOrder(true)" title="Save and print the updated bill on the counter printer (Printer 1)">&#x1F9FE; Save &amp; Print</button>
+      <button class="btn btn-primary" onclick="saveEditOrder(false)">&#x2714; Save</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="itemOverlay">
   <div class="modal">
     <h3 id="modalItemName">Item</h3>
     <div class="modal-price" id="modalItemPrice">&#x20B9;0</div>
+    <div class="form-row" id="variantRow" style="display:none">
+      <label id="variantLabel">Type</label>
+      <div class="toggle-group variant-group" id="variantGroup"></div>
+    </div>
     <div class="form-row">
       <label>Quantity</label>
       <div class="qty-stepper lg">
         <button type="button" onclick="stepModalQty(-1)" aria-label="Decrease quantity">&minus;</button>
-        <input type="number" id="modalQty" min="1" value="1" aria-label="Quantity" />
+        <input type="number" id="modalQty" min="1" value="1" aria-label="Quantity" oninput="updateModalPrice()" />
         <button type="button" onclick="stepModalQty(1)" aria-label="Increase quantity">+</button>
       </div>
     </div>
@@ -101,6 +119,7 @@
       <label>&#x1F9CA; Ice Preference</label>
       <div class="toggle-group">
         <button class="toggle-btn selected" data-val="With Ice"    onclick="selectToggle(this,'iceRow')">With Ice</button>
+        <button class="toggle-btn"          data-val="Less Ice"    onclick="selectToggle(this,'iceRow')">Less Ice</button>
         <button class="toggle-btn"          data-val="Without Ice" onclick="selectToggle(this,'iceRow')">Without Ice</button>
       </div>
     </div>
@@ -125,7 +144,7 @@
     </div>
     <div class="modal-actions">
       <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-      <button class="btn btn-primary"   onclick="addToBill()">&#x2795; Add to Bill</button>
+      <button class="btn btn-primary"   onclick="addToBill()" id="modalAddBtn">&#x2795; Add to Bill</button>
     </div>
   </div>
 </div>

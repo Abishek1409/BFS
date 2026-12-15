@@ -450,6 +450,9 @@ function generateKitchenTicket(billData) {
     
     // Item details (size, note, order type when mixed)
     const details = [];
+    // The PREF code only covers "no ice" / "no sugar"; spell out the in-between choices
+    if (/^less ice$/i.test(String(item.ice || '').trim())) details.push('Less Ice');
+    if (/^less sugar$/i.test(String(item.sugar || '').trim())) details.push('Less Sugar');
     if (item.size && item.size !== 'Regular') details.push(item.size);
     if (item.note && item.note.trim() !== '') details.push(item.note);
     if (mixedTypes && item.orderType) details.push(item.orderType);

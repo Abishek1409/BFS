@@ -1169,7 +1169,21 @@ function renderMenuGrid(cat) {
     document.getElementById('menuGrid').innerHTML = `<div class="menu-empty">${q ? `No items match "${escMenu(q)}"` : 'No items in this category yet.'}</div>`;
     return;
   }
-  document.getElementById('menuGrid').innerHTML = items.map((item, idx) => {
+  // All hot teas share one "Tea" card and all hot coffees one "Coffee" card; the type is picked in the popup
+  const cards = [];
+  const groupSeen = {};
+  items.forEach(item => {
+    const group = menuGroupOf(item);
+    const members = group ? menuGroupMembers(group) : [];
+    if (members.length < 2) { cards.push(item); return; }
+    if (groupSeen[group.key]) return;
+    groupSeen[group.key] = true;
+    // While searching ("ginger"), the popup opens on the matching type
+    const matches = items.filter(group.test);
+    cards.push({ group, members, open: matches.find(m => !isMenuItemOutOfStock(m)) || members.find(m => !isMenuItemOutOfStock(m)) || members[0] });
+  });
+  document.getElementById('menuGrid').innerHTML = cards.map((item, idx) => {
+    if (item.group) return renderMenuGroupCard(item, idx);
     const out = isMenuItemOutOfStock(item); // Req 7.5
     return `
     <div class="menu-card${out ? ' out-of-stock' : ''}" id="menuCard-${item.id}" data-cat="${escMenu(item.cat)}" style="--i:${Math.min(idx, 20)}" onclick="openModal(${item.id})">
@@ -1183,6 +1197,34 @@ function renderMenuGrid(cat) {
     </div>`;
   }).join('');
   animateMenuItems(cat, q);
+}
+
+/* ===== MENU GROUPS: one card for all teas, one for all coffees ===== */
+// Hot drinks only, so Cold Coffee and Watermelon Iced Tea keep their own cards.
+const MENU_GROUPS = [
+  { key: 'tea',    name: 'Tea',    emoji: '\u{1F375}', test: i => i.cat === 'Hot' && /\btea\b/i.test(i.name) },
+  { key: 'coffee', name: 'Coffee', emoji: '\u2615',    test: i => i.cat === 'Hot' && /\bcoffee\b/i.test(i.name) }
+];
+function menuGroupOf(item) { return item ? MENU_GROUPS.find(g => g.test(item)) || null : null; }
+function menuGroupMembers(group) { return menuItems.filter(group.test); }
+
+function renderMenuGroupCard(card, idx) {
+  const { group, members } = card;
+  const out = members.every(isMenuItemOutOfStock);
+  const prices = members.map(m => Number(m.price));
+  const lo = Math.min(...prices), hi = Math.max(...prices);
+  const photo = members.find(m => m.img);
+  const cat = members[0].cat;
+  return `
+    <div class="menu-card menu-group-card${out ? ' out-of-stock' : ''}" id="menuCard-group-${group.key}" data-cat="${escMenu(cat)}" style="--i:${Math.min(idx, 20)}" onclick="openModal(${card.open.id})" title="${escMenu(members.map(m => m.name).join(', '))}">
+      ${out ? '<div class="out-of-stock-label">Out of stock</div>' : ''}
+      ${photo
+        ? `<img class="item-photo${photo.img.includes('/icons/') ? ' is-icon' : ''}" src="${escMenu(photo.img)}" alt="" loading="lazy" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'emoji',textContent:this.dataset.emoji}))" data-emoji="${escMenu(group.emoji)}">`
+        : `<span class="emoji">${escMenu(group.emoji)}</span>`}
+      <div class="item-name">${escMenu(group.name)}</div>
+      <div class="item-price">&#x20B9;${lo === hi ? lo : lo + '\u2013' + hi}</div>
+      <div class="item-cat-badge">${members.length} types</div>
+    </div>`;
 }
 
 /* Plays the staggered entrance only when the visible set really changes (first load, tab switch,
@@ -1208,38 +1250,77 @@ function filterCat(btn, cat) {
 }
 
 /* ===== MODAL ===== */
-function openModal(id) {
-  // Lookup from live Inventory so new prices apply to new bills (Req 5.4)
-  currentItem = menuItems.find(i => i.id === id);
-  if (!currentItem) return;
-  document.getElementById('modalItemName').textContent  = ((currentItem.emoji || '') + ' ' + currentItem.name).trim();
-  document.getElementById('modalItemPrice').textContent = '&#x20B9;' + currentItem.price + ' each';
-  document.getElementById('modalItemPrice').innerHTML   = '&#x20B9;' + currentItem.price + ' each';
-  document.getElementById('modalQty').value  = 1;
-  document.getElementById('modalNote').value = '';
+// Set while the popup edits a line already on a bill: { items, index, onSave }
+let modalEdit = null;
 
-  const s = currentItem.specs || [];
-  document.getElementById('iceRow').style.display   = s.includes('ice')   ? '' : 'none';
-  document.getElementById('sugarRow').style.display = s.includes('sugar') ? '' : 'none';
-  document.getElementById('sizeRow').style.display  = s.includes('size')  ? '' : 'none';
+function openModal(id, edit) {
+  // Lookup from live Inventory so new prices apply to new bills (Req 5.4)
+  const item = menuItems.find(i => i.id === id);
+  if (!item) return;
+  modalEdit = edit || null;
+  const line = modalEdit ? modalEdit.items[modalEdit.index] : null;
+
+  document.getElementById('modalQty').value  = line ? line.qty : 1;
+  document.getElementById('modalNote').value = line && line.note ? line.note : '';
 
   // Reset toggles to first option
   ['iceRow','sugarRow','sizeRow'].forEach(rowId => {
     const row = document.getElementById(rowId);
-    const btns = row.querySelectorAll('.toggle-btn');
-    btns.forEach((b,i) => b.classList.toggle('selected', i === 0));
+    if (!row) return;
+    row.querySelectorAll('.toggle-btn').forEach((b,i) => b.classList.toggle('selected', i === 0));
   });
   // Default to the order type already used on this bill
-  const lastType = billItems.length ? billItems[billItems.length - 1].orderType : 'Dine In';
-  document.querySelectorAll('#orderTypeRow .toggle-btn')
-    .forEach(b => b.classList.toggle('selected', b.dataset.val === (lastType || 'Dine In')));
+  const lastType = line ? line.orderType : (billItems.length ? billItems[billItems.length - 1].orderType : 'Dine In');
+  setToggleVal('orderTypeRow', lastType || 'Dine In');
+  if (line) {
+    setToggleVal('iceRow', line.ice);
+    setToggleVal('sugarRow', line.sugar);
+    setToggleVal('sizeRow', line.size);
+  }
 
+  setModalItem(item);
+  const addBtn = document.getElementById('modalAddBtn');
+  if (addBtn) addBtn.innerHTML = modalEdit ? '&#x2714; Save Changes' : '&#x2795; Add to Bill';
   document.getElementById('itemOverlay').classList.add('show');
+}
+
+/** Shows `item` in the popup: name, its options, the type buttons and the price. */
+function setModalItem(item) {
+  currentItem = item;
+  document.getElementById('modalItemName').textContent = ((item.emoji || '') + ' ' + item.name).trim();
+
+  const s = item.specs || [];
+  document.getElementById('iceRow').style.display   = s.includes('ice')   ? '' : 'none';
+  document.getElementById('sugarRow').style.display = s.includes('sugar') ? '' : 'none';
+  document.getElementById('sizeRow').style.display  = s.includes('size')  ? '' : 'none';
+
+  // Tea / Coffee: pick the type (Ginger, Cardamom, Masala...) with its own price
+  const variantRow = document.getElementById('variantRow');
+  if (variantRow) {
+    const group = menuGroupOf(item);
+    const members = group ? menuGroupMembers(group) : [];
+    variantRow.style.display = members.length > 1 ? '' : 'none';
+    if (members.length > 1) {
+      document.getElementById('variantLabel').textContent = group.emoji + ' ' + group.name + ' type';
+      document.getElementById('variantGroup').innerHTML = members.map(m => {
+        const out = isMenuItemOutOfStock(m);
+        return `<button type="button" class="toggle-btn variant-btn${m.id === item.id ? ' selected' : ''}"${out ? ' disabled title="Out of stock"' : ''} onclick="selectVariant(${m.id})">` +
+          `<span class="variant-name">${escMenu(m.name)}</span><span class="variant-price">&#x20B9;${escMenu(m.price)}</span></button>`;
+      }).join('');
+    }
+  }
+  updateModalPrice();
+}
+
+function selectVariant(id) {
+  const item = menuItems.find(i => i.id === id);
+  if (item && !isMenuItemOutOfStock(item)) setModalItem(item);
 }
 
 function closeModal() {
   document.getElementById('itemOverlay').classList.remove('show');
   currentItem = null;
+  modalEdit = null;
 }
 
 const itemOverlayEl = document.getElementById('itemOverlay');
@@ -1251,6 +1332,16 @@ function selectToggle(btn, rowId) {
   document.getElementById(rowId).querySelectorAll('.toggle-btn')
     .forEach(b => b.classList.remove('selected'));
   btn.classList.add('selected');
+  updateModalPrice();
+}
+
+/** Selects the button whose value is `val`; leaves the row as it is when none matches. */
+function setToggleVal(rowId, val) {
+  const row = document.getElementById(rowId);
+  if (!row || val == null) return;
+  const btns = Array.from(row.querySelectorAll('.toggle-btn'));
+  if (!btns.some(b => b.dataset.val === val)) return;
+  btns.forEach(b => b.classList.toggle('selected', b.dataset.val === val));
 }
 
 function getToggleVal(rowId) {
@@ -1258,6 +1349,22 @@ function getToggleVal(rowId) {
   if (!row || row.style.display === 'none') return null;
   const sel = row.querySelector('.toggle-btn.selected');
   return sel ? sel.dataset.val : null;
+}
+
+/** Price of one of the item as set up in the popup (type, size, take away). */
+function modalUnitPrice() {
+  if (!currentItem) return 0;
+  const size = getToggleVal('sizeRow');
+  const orderType = getToggleVal('orderTypeRow') || 'Dine In';
+  return currentItem.price + (size === 'Large' ? 10 : 0) + takeAwayExtraFor(currentItem, orderType);
+}
+
+function updateModalPrice() {
+  const el = document.getElementById('modalItemPrice');
+  if (!el || !currentItem) return;
+  const qty = Math.max(1, parseInt(document.getElementById('modalQty').value) || 1);
+  const unit = modalUnitPrice();
+  el.innerHTML = '&#x20B9;' + unit + ' each' + (qty > 1 ? ' &middot; &#x20B9;' + (unit * qty) + ' total' : '');
 }
 
 // Rs 5 extra per glass for Take Away fresh juices priced below Rs 70 (rule lives in menu-data.js)
@@ -1274,11 +1381,10 @@ function addToBill() {
   const sugar = getToggleVal('sugarRow');
   const size  = getToggleVal('sizeRow');
   const orderType = getToggleVal('orderTypeRow') || 'Dine In';
-  const sizeExtra = (size === 'Large') ? 10 : 0;
   const takeAwayExtra = takeAwayExtraFor(currentItem, orderType);
-  const unitPrice = currentItem.price + sizeExtra + takeAwayExtra;
+  const unitPrice = modalUnitPrice();
 
-  billItems.push({
+  const line = {
     uid: Date.now() + Math.random(),
     name:  currentItem.name,
     emoji: currentItem.emoji,
@@ -1287,13 +1393,52 @@ function addToBill() {
     ice, sugar, size, note, orderType,
     ...(takeAwayExtra ? { takeAwayExtra } : {}),
     total: unitPrice * qty
-  });
+  };
+
+  // Editing a line already on a bill: replace it in place
+  if (modalEdit) {
+    const edit = modalEdit;
+    const old = edit.items[edit.index] || {};
+    if (old.uid != null) line.uid = old.uid;
+    if (old.amendmentId) line.amendmentId = old.amendmentId;
+    edit.items[edit.index] = line;
+    closeModal();
+    edit.onSave();
+    return;
+  }
+
+  billItems.push(line);
 
   // briefly flash the menu card to show item was added
-  try { flashCard(currentItem.id, qty); } catch(e){}
+  try {
+    flashCard(currentItem.id, qty);
+    const group = menuGroupOf(currentItem);
+    if (group) flashCard('group-' + group.key, qty);
+  } catch(e){}
 
   renderBill();
   closeModal();
+}
+
+/** Menu item a bill line was made from (lines keep the item name, not its id). */
+function findMenuItemForLine(line) {
+  const name = String((line && (line.baseName || line.name)) || '').trim().toLowerCase();
+  return menuItems.find(i => i.name.toLowerCase() === name) || null;
+}
+
+/** ✎ on a bill line: reopen the popup with that line's choices. */
+function editLineInModal(items, index, onSave) {
+  const line = items[index];
+  const item = findMenuItemForLine(line);
+  if (!item) {
+    showWarningToast('Item not on the menu', '"' + (line && line.name) + '" is no longer on the menu. Change its quantity or remove it.');
+    return;
+  }
+  openModal(item.id, { items, index, onSave });
+}
+
+function editBillItem(idx) {
+  editLineInModal(billItems, idx, renderBill);
 }
 
 function flashCard(itemId, qty) {
@@ -1374,11 +1519,7 @@ function renderBill() {
   }
 
   list.innerHTML = billItems.map((item, idx) => {
-    const parts = [];
-    if (item.ice)   parts.push(item.ice);
-    if (item.sugar && item.sugar !== 'Normal Sugar') parts.push(item.sugar);
-    if (item.size  && item.size  !== 'Regular')      parts.push(item.size);
-    if (item.note) parts.push(item.note);
+    const parts = billItemSpecParts(item);
     parts.push((item.orderType || 'Dine In') + (item.takeAwayExtra ? ' +\u20B9' + item.takeAwayExtra : ''));
     const prefCode = (item.ice || item.sugar) && typeof getPreferenceSymbol === 'function' ? getPreferenceSymbol(item) : '';
     const spec = (prefCode ? '<b>' + escMenu(prefCode) + '</b> &middot; ' : '') + parts.map(escMenu).join(' &middot; ');
@@ -1397,7 +1538,10 @@ function renderBill() {
           <div class="bill-item-unit">&#x20B9;${escMenu(item.price)} each</div>
           <div class="bill-item-total">&#x20B9;${item.total.toFixed(2)}</div>
         </div>
-        <button class="bill-item-del" onclick="removeItem(${idx})" title="Remove item">&#x2715;</button>
+        <div class="bill-item-btns">
+          <button class="bill-item-edit" onclick="editBillItem(${idx})" title="Edit item" aria-label="Edit ${escMenu(item.name)}">&#x270E;</button>
+          <button class="bill-item-del" onclick="removeItem(${idx})" title="Remove item">&#x2715;</button>
+        </div>
       </div>`;
   }).join('');
 
@@ -1409,6 +1553,29 @@ function renderBill() {
   var pLabel = document.getElementById('printBtnLabel'); if (pLabel) pLabel.textContent = addOnOrderId
     ? 'Adding ' + totalItems + ' item' + (totalItems === 1 ? '' : 's') + ': choose below'
     : 'Print Bill (' + totalItems + ' items)';
+}
+
+/** Choices shown under a bill line and saved as its "spec" (ice, sugar, size, note). */
+function billItemSpecParts(it) {
+  const parts = [];
+  if (it.ice)   parts.push(it.ice);
+  if (it.sugar && it.sugar !== 'Normal Sugar') parts.push(it.sugar);
+  if (it.size  && it.size  !== 'Regular')      parts.push(it.size);
+  if (it.note) parts.push(it.note);
+  return parts;
+}
+
+/** Bill line as saved for printing, the orders queue and history. */
+function snapshotBillItem(it) {
+  return {
+    name: it.name, baseName: it.baseName || it.name, emoji: it.emoji,
+    qty: it.qty, price: it.price, total: it.total,
+    ice: it.ice, sugar: it.sugar, size: it.size, note: it.note,
+    orderType: it.orderType || 'Dine In',
+    spec: billItemSpecParts(it).join(', ') || 'Standard',
+    ...(it.takeAwayExtra ? { takeAwayExtra: it.takeAwayExtra } : {}),
+    ...(it.amendmentId ? { amendmentId: it.amendmentId } : {})
+  };
 }
 
 function removeItem(idx) {
@@ -1429,6 +1596,7 @@ function changeBillQty(idx, delta) {
 function stepModalQty(delta) {
   const input = document.getElementById('modalQty');
   input.value = Math.max(1, (parseInt(input.value) || 1) + delta);
+  updateModalPrice();
 }
 
 function advanceBillCounter() {
@@ -1928,7 +2096,7 @@ function loadHistory() {
 
   promise.then(renderHistoryTable).catch(function(e) {
     document.getElementById('histTableBody').innerHTML =
-      '<tr><td colspan="9" class="hist-empty">Error: ' + e.message + '</td></tr>';
+      '<tr><td colspan="10" class="hist-empty">Error: ' + e.message + '</td></tr>';
   });
 }
 
@@ -1937,14 +2105,20 @@ function renderHistoryTable(records) {
   const summary = document.getElementById('histSummary');
 
   if (!records || records.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="9" class="hist-empty">No records found.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" class="hist-empty">No records found.</td></tr>';
     summary.textContent = '';
     return;
   }
 
   const total = records.reduce(function(s, r) { return s + r.amount; }, 0);
+  const paidBy = function(m) {
+    return records.filter(function(r) { return r.payMethod === m; })
+      .reduce(function(s, r) { return s + Number(r.amount); }, 0);
+  };
   summary.textContent = records.length + ' bill' + (records.length > 1 ? 's' : '') +
-    '  ·  Total: ₹' + total.toFixed(2);
+    '  ·  Total: ₹' + total.toFixed(2) +
+    '  ·  Cash: ₹' + paidBy('cash').toFixed(2) +
+    '  ·  GPay: ₹' + paidBy('gpay').toFixed(2);
 
   tbody.innerHTML = records.map(function(r, i) {
     const itemList = (r.items && r.items.length)
@@ -2003,6 +2177,13 @@ function renderHistoryTable(records) {
       '<span>' + formatText + '</span>' +
       '</span>';
     
+    // How the bill was paid (bills paid before this was recorded show a dash)
+    const payCell = r.payMethod === 'gpay'
+      ? '<span class="hist-pay hist-pay-gpay">📱 GPay</span>'
+      : r.payMethod === 'cash'
+        ? '<span class="hist-pay hist-pay-cash">💵 Cash</span>'
+        : '<span class="hist-pay hist-pay-none" title="Not paid yet, or paid before payment was recorded">—</span>';
+
     return '<tr>' +
       '<td>' + (i + 1) + '</td>' +
       '<td><strong>#' + escMenu(r.billNo) + '</strong></td>' +
@@ -2010,6 +2191,7 @@ function renderHistoryTable(records) {
       '<td>' + escMenu(r.time) + '</td>' +
       '<td>' + methodCell + '</td>' +
       '<td>' + formatCell + '</td>' +
+      '<td>' + payCell + '</td>' +
       '<td style="font-size:.78rem;line-height:1.6">' + itemList + '</td>' +
       '<td class="hist-amount">₹' + Number(r.amount).toFixed(2) + '</td>' +
       '<td><div class="hist-actions">' +
@@ -2242,28 +2424,7 @@ async function printBill(mode) {
     // Calculate subtotal and grand total
     const grandTotalAmount = billItems.reduce((s, i) => s + i.total, 0);
     
-    const itemsSnapshot = billItems.map(function(it) {
-      var parts = [];
-      if (it.ice) parts.push(it.ice);
-      if (it.sugar && it.sugar !== 'Normal Sugar') parts.push(it.sugar);
-      if (it.size  && it.size  !== 'Regular')      parts.push(it.size);
-      if (it.note) parts.push(it.note);
-      return { 
-        name: it.name, 
-        baseName: it.baseName || it.name,
-        emoji: it.emoji, 
-        qty: it.qty, 
-        price: it.price, 
-        total: it.total, 
-        ice: it.ice,
-        sugar: it.sugar,
-        size: it.size,
-        note: it.note,
-        orderType: it.orderType || 'Dine In',
-        spec: parts.join(', ') || 'Standard',
-        ...(it.amendmentId ? { amendmentId: it.amendmentId } : {})
-      };
-    });
+    const itemsSnapshot = billItems.map(snapshotBillItem);
 
     // Prepare bill data
     const billData = {
@@ -2361,21 +2522,7 @@ function collectBillData() {
   const table = selectedTable;
   const customer = document.getElementById('customerName').value.trim() || (table ? 'Table ' + table : '');
   const grandTotal = billItems.reduce((s, i) => s + i.total, 0);
-  const items = billItems.map(function(it) {
-    var parts = [];
-    if (it.ice) parts.push(it.ice);
-    if (it.sugar && it.sugar !== 'Normal Sugar') parts.push(it.sugar);
-    if (it.size  && it.size  !== 'Regular')      parts.push(it.size);
-    if (it.note) parts.push(it.note);
-    return {
-      name: it.name, baseName: it.baseName || it.name, emoji: it.emoji,
-      qty: it.qty, price: it.price, total: it.total,
-      ice: it.ice, sugar: it.sugar, size: it.size, note: it.note,
-      orderType: it.orderType || 'Dine In',
-      spec: parts.join(', ') || 'Standard',
-      ...(it.amendmentId ? { amendmentId: it.amendmentId } : {})
-    };
-  });
+  const items = billItems.map(snapshotBillItem);
   return { billNo, customerName: customer, table, items, subtotal: grandTotal, grandTotal, date: new Date() };
 }
 
@@ -3263,7 +3410,7 @@ function handleOrderAmendment(orderId, amendmentId, amendment) {
     });
   }).catch(function(error) {
     console.error('Could not apply QR order amendment:', orderId, amendmentId, error);
-    // Stale amendments (order already gone/billed) are not actionable by the cashier � log only.
+    // Stale amendments (order already gone/billed) are not actionable by the cashier — log only.
     if (!error.message || error.message.indexOf('no longer available') === -1) {
       showErrorToast('Order update failed', error.message || 'Could not update the existing bill.');
     }
@@ -3441,6 +3588,7 @@ function normalizeQrItemPreferences(item) {
   }
   if (normalized.ice == null) {
     if (/without ice|no ice/i.test(preferenceText)) normalized.ice = 'Without Ice';
+    else if (/less ice/i.test(preferenceText)) normalized.ice = 'Less Ice';
     else if (/with ice/i.test(preferenceText)) normalized.ice = 'With Ice';
   }
   if (normalized.sugar == null) {
@@ -3557,7 +3705,8 @@ function renderQueue() {
     var actions = qrNeedsPrint
       ? '<button class="oq-btn oq-btn-wide" onclick="loadQrOrder(\'' + escapeQueueText(o.serverId) + '\')">Load &amp; Print</button>'
       : (o.billNo
-          ? '<button class="oq-btn oq-btn-add' + (adding ? ' active' : '') + '" onclick="startAddToOrder(' + o.id + ')" title="Add more items to this bill">' + (adding ? 'Adding\u2026' : '+ Add') + '</button>'
+          ? '<button class="oq-btn oq-btn-add' + (adding ? ' active' : '') + '" onclick="startAddToOrder(' + o.id + ')" title="Add more items to this bill">' + (adding ? 'Adding\u2026' : '+ Add') + '</button>' +
+            '<button class="oq-btn oq-btn-edit" onclick="startEditOrder(' + o.id + ')" title="Change, re-type or remove items on this bill">\u270E Edit</button>'
           : '') +
         '<button class="oq-btn oq-btn-pay" onclick="payOrder(' + o.id + ',\'cash\')" title="Paid in cash \u2014 close this order">\uD83D\uDCB5 Cash</button>' +
         '<button class="oq-btn oq-btn-pay" onclick="payOrder(' + o.id + ',\'gpay\')" title="Paid by GPay \u2014 close this order">\uD83D\uDCF1 GPay</button>';
@@ -3617,6 +3766,24 @@ function markQrOrderPaid(order, method) {
   }).catch(function(error) { console.error('Could not mark QR order paid in Firebase:', error); });
 }
 
+/** History record id of a queued bill: "DD-MM-YYYY_billNo". */
+function queueOrderRecordId(order) {
+  if (!order || order.billNo == null || !window.BillHistory) return '';
+  var billDate = order.billDate ||
+    window.BillHistory._formatDate(new Date(Number(order.printedAt || order.placedAt) || Date.now()));
+  return billDate + '_' + order.billNo;
+}
+
+// Bill History shows whether the bill was paid by Cash or GPay
+function savePayMethodToHistory(order, method) {
+  var recordId = queueOrderRecordId(order);
+  if (!recordId || !window.BillHistory.setPayMethod) return;
+  window.BillHistory.setPayMethod(recordId, method === 'gpay' ? 'gpay' : 'cash').catch(function(error) {
+    console.error('Could not save payment method to history:', error);
+    showWarningToast('Payment not in history', 'Bill #' + order.billNo + ' was closed, but Cash / GPay was not saved to Bill History.');
+  });
+}
+
 // One tap: record the payment and close the order
 function payOrder(id, method) {
   var order = orderQueue.find(function(o) { return o.id === id; });
@@ -3628,9 +3795,11 @@ function payOrder(id, method) {
     }
     cancelAddToOrder();
   }
+  if (editOrderId === id) closeEditOrder();
   order.payMethod = method;
   persistPendingManualOrders();
   markQrOrderPaid(order, method);
+  savePayMethodToHistory(order, method);
   completeOrder(id);
   showSuccessToast('Paid by ' + (method === 'gpay' ? 'GPay' : 'Cash'),
     (order.billNo ? 'Bill #' + order.billNo : 'Table ' + order.table) + ' · ₹' + Number(order.amount).toFixed(2));
@@ -3658,6 +3827,156 @@ function cancelAddToOrder() {
   renderBill();
   renderQueue();
 }
+
+/* ===== EDIT A BILL IN THE QUEUE ===== */
+// The cashier changes quantities, types and options, or removes items, on a bill
+// waiting for Cash / GPay. "+ Add" is still the way to add new items.
+var editOrderId = null;
+var editOrderItems = [];
+var editOrderStartLength = 0;
+
+function startEditOrder(id) {
+  var order = orderQueue.find(function(o) { return o.id === id; });
+  if (!order || !order.billNo) return;
+  if (addOnOrderId === id) {
+    showWarningToast('Finish adding first', 'Send or cancel the items being added to Bill #' + order.billNo + ', then edit it.');
+    return;
+  }
+  editOrderId = id;
+  editOrderItems = (order.items || []).map(function(it) { return Object.assign({}, it); });
+  editOrderStartLength = editOrderItems.length;
+  renderEditOrder();
+  document.getElementById('editOrderOverlay').classList.add('show');
+}
+
+function getEditOrder() {
+  return editOrderId ? orderQueue.find(function(o) { return o.id === editOrderId; }) : null;
+}
+
+function renderEditOrder() {
+  var order = getEditOrder();
+  var list = document.getElementById('editOrderList');
+  if (!order || !list) { closeEditOrder(); return; }
+  document.getElementById('editOrderTitle').textContent = 'Edit Bill #' + order.billNo +
+    (queueOrderTable(order) ? ' · Table ' + queueOrderTable(order) : '');
+  var total = editOrderItems.reduce(function(s, i) { return s + Number(i.total); }, 0);
+  document.getElementById('editOrderTotal').innerHTML = 'Total &#x20B9;' + total.toFixed(2) +
+    (Math.abs(total - Number(order.amount)) > 0.001 ? ' <span class="edit-order-was">was &#x20B9;' + Number(order.amount).toFixed(2) + '</span>' : '');
+
+  if (!editOrderItems.length) {
+    list.innerHTML = '<div class="empty-bill">All items removed. Cancel to keep the bill as it was.</div>';
+    return;
+  }
+  list.innerHTML = editOrderItems.map(function(item, idx) {
+    var parts = billItemSpecParts(item);
+    parts.push(item.orderType || 'Dine In');
+    return '<div class="bill-item">' +
+      '<div class="bill-item-info">' +
+        '<div class="bill-item-name">' + escMenu(item.emoji || '') + ' ' + escMenu(item.name) + '</div>' +
+        '<div class="bill-item-spec">' + parts.map(escMenu).join(' &middot; ') + '</div>' +
+      '</div>' +
+      '<div class="bill-item-qty-price">' +
+        '<div class="qty-stepper">' +
+          '<button type="button" onclick="changeEditOrderQty(' + idx + ', -1)"' + (item.qty <= 1 ? ' disabled' : '') + ' aria-label="Decrease">&minus;</button>' +
+          '<span class="qty-val">' + escMenu(item.qty) + '</span>' +
+          '<button type="button" onclick="changeEditOrderQty(' + idx + ', 1)" aria-label="Increase">+</button>' +
+        '</div>' +
+        '<div class="bill-item-total">&#x20B9;' + Number(item.total).toFixed(2) + '</div>' +
+      '</div>' +
+      '<div class="bill-item-btns">' +
+        '<button class="bill-item-edit" onclick="editEditOrderItem(' + idx + ')" title="Change type or options">&#x270E;</button>' +
+        '<button class="bill-item-del" onclick="removeEditOrderItem(' + idx + ')" title="Remove item">&#x2715;</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function changeEditOrderQty(idx, delta) {
+  var item = editOrderItems[idx];
+  if (!item) return;
+  item.qty = Math.max(1, (Number(item.qty) || 1) + delta);
+  item.total = Number(item.price) * item.qty;
+  renderEditOrder();
+}
+
+function removeEditOrderItem(idx) {
+  editOrderItems.splice(idx, 1);
+  renderEditOrder();
+}
+
+function editEditOrderItem(idx) {
+  editLineInModal(editOrderItems, idx, renderEditOrder);
+}
+
+function closeEditOrder() {
+  var overlay = document.getElementById('editOrderOverlay');
+  if (overlay) overlay.classList.remove('show');
+  editOrderId = null;
+  editOrderItems = [];
+}
+
+async function saveEditOrder(print) {
+  var order = getEditOrder();
+  if (!order) { closeEditOrder(); return; }
+  if (!editOrderItems.length) {
+    showWarningToast('Bill is empty', 'Keep at least one item on Bill #' + order.billNo + ', or press Cancel.');
+    return;
+  }
+  var items = editOrderItems.map(snapshotBillItem);
+  // A waiter may have added items while this was open: keep them
+  items = items.concat((order.items || []).slice(editOrderStartLength));
+  var total = items.reduce(function(s, i) { return s + Number(i.total); }, 0);
+
+  if (print) {
+    var status = getPrintersStatus();
+    if (!status.printer1.configured) {
+      showErrorToast('Counter printer not configured', 'Configure Printer 1 to print the updated bill, or press Save.',
+        [{ label: 'Configure Printers', onClick: function() { showPrinterConfig(); }, primary: true }]);
+      return;
+    }
+    try {
+      setPrintLoading(true, 'Printing updated bill...');
+      await printToUnifiedPrinter('printer1', generateCustomerReceipt({
+        billNo: order.billNo,
+        customerName: order.source === 'qr' ? 'Table ' + order.table : (order.customer || ''),
+        table: queueOrderTable(order),
+        items: items,
+        subtotal: total,
+        grandTotal: total,
+        date: new Date()
+      }));
+      setPrintLoading(false);
+    } catch (error) {
+      setPrintLoading(false);
+      showErrorToast('Print failed', error.message || 'Could not print the updated bill.', [
+        { label: 'Retry', onClick: function() { saveEditOrder(true); }, primary: true },
+        { label: 'Save without printing', onClick: function() { saveEditOrder(false); }, primary: false }
+      ]);
+      return;
+    }
+  }
+
+  order.items = items;
+  order.amount = total;
+  persistPendingManualOrders();
+
+  var recordId = queueOrderRecordId(order);
+  if (recordId && window.BillHistory.replaceBillItems) {
+    window.BillHistory.replaceBillItems(recordId, items).catch(function(error) {
+      console.error('Could not update bill history:', error);
+      showWarningToast('History not updated', 'Bill #' + order.billNo + ' was changed in the queue but not in Bill History.');
+    });
+  }
+
+  closeEditOrder();
+  renderQueue();
+  showSuccessToast(print ? 'Updated bill printed' : 'Bill updated', 'Bill #' + order.billNo + ' is now ₹' + total.toFixed(2));
+}
+
+var editOrderOverlayEl = document.getElementById('editOrderOverlay');
+if (editOrderOverlayEl) editOrderOverlayEl.addEventListener('click', function(e) {
+  if (e.target === editOrderOverlayEl) closeEditOrder();
+});
 
 function updateAddOnBanner() {
   var banner = document.getElementById('addOnBanner');

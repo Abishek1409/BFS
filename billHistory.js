@@ -222,6 +222,74 @@
   }
 
   /**
+   * Reads a record, lets `change` modify it, and writes it back in one transaction.
+   * Resolves with the updated record; rejects if the record does not exist.
+   */
+  function _updateRecord(recordId, change) {
+    if (typeof recordId !== 'string' || recordId === '') {
+      return Promise.reject(new Error('recordId must be a non-empty string'));
+    }
+    return _getDB().then(function(db) {
+      return new Promise(function(resolve, reject) {
+        var tx = db.transaction(STORE_NAME, 'readwrite');
+        var store = tx.objectStore(STORE_NAME);
+        var req = store.get(recordId);
+        var updated = null;
+        var failure = null;
+        req.onsuccess = function() {
+          var record = req.result;
+          if (!record) {
+            failure = new Error('Bill record not found: ' + recordId);
+            tx.abort();
+            return;
+          }
+          change(record);
+          updated = record;
+          store.put(record);
+        };
+        tx.oncomplete = function() {
+          if (failure) reject(failure); else resolve(updated);
+        };
+        tx.onabort = function(event) {
+          reject(failure || new Error('Failed to update bill record: ' + (event.target.error || 'transaction aborted')));
+        };
+      });
+    });
+  }
+
+  /**
+   * Records how a bill was paid: 'cash' or 'gpay'.
+   * @param {string} recordId - "DD-MM-YYYY_billNo"
+   * @param {string} method
+   */
+  function setPayMethod(recordId, method) {
+    if (method !== 'cash' && method !== 'gpay') {
+      return Promise.reject(new Error('method must be "cash" or "gpay"'));
+    }
+    return _updateRecord(recordId, function(record) {
+      record.payMethod = method;
+      record.paidAt = _formatTime(new Date());
+    });
+  }
+
+  /**
+   * Replaces a bill's items and amount (the cashier edited the bill).
+   * Waiter amendments already applied stay recorded so they are not added twice.
+   */
+  function replaceBillItems(recordId, items) {
+    if (!Array.isArray(items) || items.some(function(item) {
+      return !item || !Number.isFinite(Number(item.total)) || Number(item.total) < 0;
+    })) {
+      return Promise.reject(new Error('items must contain valid bill items'));
+    }
+    return _updateRecord(recordId, function(record) {
+      record.items = items;
+      record.amount = items.reduce(function(sum, item) { return sum + Number(item.total); }, 0);
+      record.editedAt = _formatTime(new Date());
+    });
+  }
+
+  /**
    * Returns all bill records sorted newest-first (by date then time, descending).
    * @returns {Promise<BillRecord[]>}
    */
@@ -344,6 +412,8 @@
   window.BillHistory = {
     saveBillRecord: saveBillRecord,
     appendBillItems: appendBillItems,
+    setPayMethod: setPayMethod,
+    replaceBillItems: replaceBillItems,
     getAllBillRecords: getAllBillRecords,
     getBillRecordsByDateRange: getBillRecordsByDateRange,
     downloadBillHistory: downloadBillHistory,
