@@ -4175,21 +4175,26 @@ function renderReportDays(records) {
   if (!body) return;
   var days = {};
   records.forEach(function(r) {
-    var d = days[r.date] || (days[r.date] = { date: r.date, bills: 0, items: 0, revenue: 0 });
+    var d = days[r.date] || (days[r.date] = { date: r.date, bills: 0, items: 0, revenue: 0, cash: 0, gpay: 0 });
+    var amt = Number(r.amount) || 0;
     d.bills += 1;
-    d.revenue += Number(r.amount) || 0;
+    d.revenue += amt;
+    if (r.payMethod === 'cash') d.cash += amt;
+    else if (r.payMethod === 'gpay') d.gpay += amt;
     (r.items || []).forEach(function(it) { d.items += (it.qty || 1); });
   });
   var list = Object.values(days).sort(function(a, b) {
     return window.BillHistory._dateKey(b.date) - window.BillHistory._dateKey(a.date);
   });
   if (!list.length) {
-    body.innerHTML = '<tr><td colspan="5" class="hist-empty">No bills saved on this device for this period.</td></tr>';
+    body.innerHTML = '<tr><td colspan="7" class="hist-empty">No bills saved on this device for this period.</td></tr>';
     return;
   }
   body.innerHTML = list.map(function(d) {
     var p = d.date.split('-'); // DD-MM-YYYY
     return '<tr><td>' + d.date + '</td><td>' + d.bills + '</td><td>' + d.items + '</td>' +
+      '<td class="hist-pay-cash">₹' + d.cash.toFixed(2) + '</td>' +
+      '<td class="hist-pay-gpay">₹' + d.gpay.toFixed(2) + '</td>' +
       '<td class="hist-amount">₹' + d.revenue.toFixed(2) + '</td>' +
       '<td><button type="button" class="ap-small-btn" onclick="openReportDay(\'' + p[2] + '-' + p[1] + '-' + p[0] + '\')">View day</button></td></tr>';
   }).join('');
@@ -4200,8 +4205,45 @@ function openReportDay(isoDate) {
   setRptMode('day');
 }
 
+/** Money received by Cash and by GPay for the selected day, month or all days. */
+function rptPaymentTotals(records) {
+  var t = { cash: 0, gpay: 0, none: 0, cashBills: 0, gpayBills: 0, noneBills: 0 };
+  records.forEach(function(r) {
+    var amt = Number(r.amount) || 0;
+    if (r.payMethod === 'cash') { t.cash += amt; t.cashBills += 1; }
+    else if (r.payMethod === 'gpay') { t.gpay += amt; t.gpayBills += 1; }
+    else { t.none += amt; t.noneBills += 1; }
+  });
+  return t;
+}
+
+function renderPayments(records) {
+  var el = document.getElementById('rptPayments');
+  if (!el) return;
+  var t = rptPaymentTotals(records);
+  var total = t.cash + t.gpay + t.none;
+  if (!records.length || total <= 0) {
+    el.innerHTML = '<div class="rpt-empty">No payments for this period</div>';
+    return;
+  }
+  var bills = function(n) { return n + ' bill' + (n === 1 ? '' : 's'); };
+  var pct = function(v) { return Math.round(v / total * 100); };
+  var rows = [
+    { label: '💵 Cash', value: t.cash, valueText: rptMoney(t.cash), sub: pct(t.cash) + '% · ' + bills(t.cashBills),
+      tip: 'Cash: ' + rptMoney(t.cash) + ' from ' + bills(t.cashBills) },
+    { label: '📱 GPay', value: t.gpay, valueText: rptMoney(t.gpay), sub: pct(t.gpay) + '% · ' + bills(t.gpayBills),
+      tip: 'GPay: ' + rptMoney(t.gpay) + ' from ' + bills(t.gpayBills) }
+  ];
+  if (t.noneBills) {
+    rows.push({ label: 'Not recorded', value: t.none, valueText: rptMoney(t.none), sub: bills(t.noneBills), muted: true,
+      tip: 'Bills with no Cash / GPay saved (not paid yet, or billed before payment was recorded)' });
+  }
+  el.innerHTML = rptRows(rows, Math.max(t.cash, t.gpay, t.none));
+}
+
 function renderReports(records) {
   renderReportDays(records);
+  renderPayments(records);
   // Aggregate item quantities and revenue
   var itemMap = {};
   records.forEach(function(r) {
@@ -4237,8 +4279,11 @@ function renderReports(records) {
     drawEmpty('rptBarCanvas', 'No data for selected period');
     return;
   }
+  var pay = rptPaymentTotals(records);
   statsEl.innerHTML =
     stat(rptMoney(totalRevenue), 'Total Revenue') +
+    stat(rptMoney(pay.cash), 'Cash') +
+    stat(rptMoney(pay.gpay), 'GPay') +
     stat(totalBills, 'Bills') +
     stat(totalQty, 'Items Sold') +
     stat(items.length, 'Unique Items') +
