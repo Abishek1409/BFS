@@ -229,6 +229,12 @@
     .cart-qty button:disabled { opacity: .35; cursor: default; }
     .cart-qty-num { min-width: 22px; text-align: center; font-weight: 800; }
     .cart-line-remove:hover { color: var(--danger); background: rgba(236,112,99,.1); }
+    .cart-line-btns { display: flex; gap: 4px; }
+    .cart-line-edit {
+      background: none; border: 1px solid var(--border); color: var(--accent-light); font-size: .8rem; font-weight: 700;
+      cursor: pointer; padding: 2px 10px; border-radius: 6px; font-family: inherit;
+    }
+    .cart-line-edit:active { border-color: var(--accent); }
     .cart-totals { padding: 14px 0 8px; border-top: 2px solid var(--border); margin-top: 8px; }
     .cart-total-row { display: flex; justify-content: space-between; font-size: .85rem; margin-bottom: 4px; color: var(--muted); }
     .cart-total-row.grand { font-size: 1.15rem; font-weight: 800; color: var(--text); }
@@ -371,7 +377,7 @@
       </div>
       <div class="sheet-actions">
         <button class="btn btn-secondary" onclick="closeItemSheet()">Cancel</button>
-        <button class="btn btn-primary" onclick="addToCart()">Add to Cart</button>
+        <button class="btn btn-primary" id="itemSheetAddBtn" onclick="addToCart()">Add to Cart</button>
       </div>
     </div>
   </div>
@@ -416,6 +422,7 @@
     let ordersRef = null;
     let outOfStock = {}; // item id -> true, live from Firebase menuStock (set by admin)
     let activeCat = 'All';
+    let editLineIdx = null; // cart line being edited in the item sheet, else null
     const isOut = item => !!outOfStock[item.id] || item.inStock === false;
 
     // Group by category (category order kept), items lowest to highest price.
@@ -564,19 +571,22 @@
     }
 
     /* ===== ITEM SHEET ===== */
-    function openItemSheet(itemId, catName) {
+    function openItemSheet(itemId, catName, editIdx) {
       let item;
       if (catName) {
         const c = menuData.categories.find(x => x.name === catName);
         item = c && c.items.find(x => x.id === itemId);
       }
       if (!item || isOut(item)) return;
+      const line = editIdx != null ? cart[editIdx] : null;
+      editLineIdx = line ? editIdx : null;
       currentItem = item;
-      currentQty = 1;
+      currentQty = line ? line.qty : 1;
       document.getElementById('itemSheetTitle').textContent = item.name;
-      document.getElementById('itemSheetPrice').textContent = '&#x20B9;' + item.price + ' each';
-      document.getElementById('qtyNum').textContent = '1';
-      document.getElementById('itemNote').value = '';
+      document.getElementById('itemSheetPrice').textContent = '\u20B9' + item.price + ' each';
+      document.getElementById('qtyNum').textContent = String(currentQty);
+      document.getElementById('itemNote').value = line ? line.note || '' : '';
+      document.getElementById('itemSheetAddBtn').textContent = line ? 'Save Changes' : 'Add to Cart';
 
       const specs = item.specs || [];
       const isJuice = /juice/i.test(catName);
@@ -589,9 +599,14 @@
         g.querySelectorAll('.toggle-btn').forEach((b,i) => b.classList.toggle('selected', i === 0));
       });
       // Keep the order type the customer already picked for this cart
-      const lastType = cart.length ? cart[cart.length - 1].orderType : 'Dine In';
+      const lastType = line ? line.orderType : (cart.length ? cart[cart.length - 1].orderType : 'Dine In');
       document.querySelectorAll('#orderTypeGroup .toggle-btn')
         .forEach(b => b.classList.toggle('selected', b.dataset.val === (lastType || 'Dine In')));
+      if (line) {
+        setToggleVal('iceGroup', line.ice);
+        setToggleVal('sugarGroup', line.sugar);
+        setToggleVal('sizeGroup', line.size);
+      }
 
       document.getElementById('itemSheetOverlay').classList.add('show');
     }
@@ -599,6 +614,29 @@
     function closeItemSheet() {
       document.getElementById('itemSheetOverlay').classList.remove('show');
       currentItem = null;
+      // Editing from the cart: go back to the cart
+      if (editLineIdx != null) { editLineIdx = null; openCart(); }
+    }
+
+    // Selects the button with this value; leaves the group as it is when none matches
+    function setToggleVal(groupId, val) {
+      const btns = [...document.getElementById(groupId).querySelectorAll('.toggle-btn')];
+      if (!val || !btns.some(b => b.dataset.val === val)) return;
+      btns.forEach(b => b.classList.toggle('selected', b.dataset.val === val));
+    }
+
+    // "Edit" on a cart line: reopen the item with the line's choices
+    function editLine(idx) {
+      const line = cart[idx];
+      if (!line) return;
+      const c = menuData.categories.find(x => x.items.some(it => it.id === line.itemId));
+      const item = c && c.items.find(it => it.id === line.itemId);
+      if (!item || isOut(item)) {
+        alert('Sorry, ' + (line.baseName || line.name) + ' is not available now. You can change the quantity or remove it.');
+        return;
+      }
+      closeCart();
+      openItemSheet(item.id, c.name, idx);
     }
 
     function selectToggle(btn, groupId) {
@@ -608,6 +646,9 @@
 
     function getToggleVal(groupId) {
       const g = document.getElementById(groupId);
+      // Hidden choice (e.g. ice on hot tea) does not apply to this item
+      const row = g.closest('.form-row');
+      if (row && row.style.display === 'none') return null;
       const sel = g.querySelector('.toggle-btn.selected');
       return sel ? sel.dataset.val : null;
     }
@@ -637,7 +678,7 @@
       if (orderType === 'Take Away') parts.push(orderType);
       const spec = parts.length ? ' (' + parts.join(', ') + ')' : '';
 
-      cart.push({
+      const newLine = {
         uid: Date.now() + Math.random(),
         itemId: currentItem.id,
         name: currentItem.name + spec,
@@ -652,7 +693,13 @@
         note: note || '',
         orderType: orderType,
         spec: parts.join(', ')
-      });
+      };
+      if (editLineIdx != null && cart[editLineIdx]) {
+        newLine.uid = cart[editLineIdx].uid;
+        cart[editLineIdx] = newLine; // closeItemSheet reopens the cart
+      } else {
+        cart.push(newLine);
+      }
 
       updateCartBar();
       closeItemSheet();
@@ -663,7 +710,7 @@
       const count = cart.reduce((s,i) => s + i.qty, 0);
       const total = cart.reduce((s,i) => s + i.total, 0);
       document.getElementById('cartCount').textContent = count + ' item' + (count !== 1 ? 's' : '');
-      document.getElementById('cartTotal').textContent = '&#x20B9;' + total.toFixed(0);
+      document.getElementById('cartTotal').textContent = '\u20B9' + total.toFixed(0);
       document.getElementById('cartBar').style.display = count ? 'flex' : 'none';
     }
 
@@ -697,7 +744,10 @@
           </div>
           <div class="cart-line-meta">
             <div class="cart-line-total">&#x20B9;${line.total.toFixed(0)}</div>
-            <button class="cart-line-remove" onclick="removeLine(${idx})">Remove</button>
+            <div class="cart-line-btns">
+              <button class="cart-line-edit" onclick="editLine(${idx})">Edit</button>
+              <button class="cart-line-remove" onclick="removeLine(${idx})">Remove</button>
+            </div>
           </div>
         </div>
       `).join('');
