@@ -4055,8 +4055,11 @@ function updateBillOptionLabels(adding) {
         optSaveBtn:     ['Save without printing', 'Customer ate without asking for a bill: save the sale to history without printing'] };
   Object.keys(labels).forEach(function(id) {
     var btn = document.getElementById(id);
-    if (!btn || btn.textContent === labels[id][0]) return;
-    btn.textContent = labels[id][0];
+    if (!btn) return;
+    // Fold buttons keep their icon: only the label span changes
+    var textEl = btn.querySelector('.fs-text') || btn;
+    if (textEl.textContent === labels[id][0]) return;
+    textEl.textContent = labels[id][0];
     btn.title = labels[id][1];
   });
 }

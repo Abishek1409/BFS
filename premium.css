@@ -244,7 +244,7 @@ body[data-page="billing"] :is(.btn-print, .btn-primary) {
 }
 body[data-page="billing"] :is(.btn-print, .btn-primary):hover { background: var(--pm-brass-hi) !important; }
 body[data-page="billing"] :is(.btn-print, .btn-primary):active { transform: scale(.985); }
-body[data-page="billing"] .btn-print svg { display: none; }
+body[data-page="billing"] .btn-print > svg { display: none; }
 body[data-page="billing"] :is(.btn-print-alt, .btn-secondary) {
   background: transparent !important; color: var(--pm-cream) !important;
   border: 1px solid var(--pm-line-2) !important; border-radius: 10px !important; box-shadow: none !important;
@@ -472,3 +472,73 @@ body[data-page="billing"] .modal { background: var(--pm-surface) !important; }
 
 /* Bigger text on the billing page: every rem size above scales from this (was 20px) */
 html:has(body[data-page="billing"]) { font-size: 23px !important; }
+
+/* =========================================================================
+   FOLD BUTTONS (fold-send.js): print and save buttons fold their symbol,
+   shrink to a round tile while working, fly off, then confirm.
+   The button itself goes transparent; .fs-surface carries its look.
+   ========================================================================= */
+body[data-page="billing"] .fs-btn {
+  --fs-bg: transparent; --fs-line: var(--pm-line-2); --fs-ok: #8cd8b6; --fs-bad: #f29b91;
+  position: relative; isolation: isolate; overflow: visible !important;
+  display: inline-flex !important; align-items: center; justify-content: center;
+  background: transparent !important; border-color: transparent !important; box-shadow: none !important;
+}
+body[data-page="billing"] .fs-btn:is(.btn-print, .btn-primary) {
+  --fs-bg: var(--pm-brass); --fs-line: transparent; --fs-ok: var(--pm-on-brass); --fs-bad: #7a2316;
+  color: var(--pm-on-brass) !important;
+}
+body[data-page="billing"] .fs-btn:is(.btn-print, .btn-primary):hover { background: transparent !important; }
+body[data-page="billing"] .fs-btn:is(.btn-print, .btn-primary):hover .fs-surface { background: var(--pm-brass-hi); }
+body[data-page="billing"] .fs-btn:is(.btn-print-alt, .btn-secondary):hover { background: transparent !important; }
+body[data-page="billing"] .fs-btn:is(.btn-print-alt, .btn-secondary):hover .fs-surface { background: var(--pm-raised); }
+
+body[data-page="billing"] .fs-surface {
+  position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%;
+  width: 100%; transform: translateX(-50%);
+  background: var(--fs-bg); border: 1px solid var(--fs-line); border-radius: 10px;
+  transition: width .32s cubic-bezier(.22, 1, .36, 1) .07s, border-radius .32s cubic-bezier(.22, 1, .36, 1), background-color .15s;
+}
+body[data-page="billing"] .fs-btn:is([data-fs="fold"], [data-fs="wait"], [data-fs="fly"]) .fs-surface {
+  width: calc(var(--fs-h, 48px) + 12px); border-radius: calc(var(--fs-h, 48px) / 2);
+}
+body[data-page="billing"] .fs-btn:is([data-fs="done"], [data-fs="error"]) .fs-surface { width: var(--fs-done-w, 100%); }
+
+body[data-page="billing"] .fs-row { display: flex; align-items: center; justify-content: center; min-width: 0; pointer-events: none; }
+body[data-page="billing"] .fs-tile { position: relative; flex: none; width: 1.15em; height: 1.15em; perspective: 160px; }
+body[data-page="billing"] .fs-plane, body[data-page="billing"] .fs-status-icon { position: absolute; inset: 0; transform-style: preserve-3d; }
+body[data-page="billing"] .fs-glyph { display: block; width: 100%; height: 100%; overflow: visible; }
+body[data-page="billing"] .fs-trail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; }
+body[data-page="billing"] .fs-btn[data-fs="fly"] .fs-trail { opacity: 1; }
+body[data-page="billing"] .fs-trail path { opacity: 0; }
+
+body[data-page="billing"] .fs-label {
+  display: block; overflow: hidden; max-width: 22em; padding-left: .5em;
+  transition: max-width .32s cubic-bezier(.22, 1, .36, 1) .07s, opacity .1s, filter .2s, transform .2s;
+}
+body[data-page="billing"] .fs-text { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
+body[data-page="billing"] .fs-btn:not([data-fs="ready"]) .fs-label { max-width: 0; padding-left: 0; opacity: 0; filter: blur(3px); transform: translateX(-6px); }
+
+/* Done / retry: status icon and text replace the symbol and label */
+body[data-page="billing"] .fs-status { display: none; white-space: nowrap; padding-left: .5em; line-height: 1.4; }
+body[data-page="billing"] .fs-btn:is([data-fs="done"], [data-fs="error"]) .fs-status { display: block; animation: fs-rise .3s cubic-bezier(.22, 1, .36, 1); }
+body[data-page="billing"] .fs-btn:is([data-fs="done"], [data-fs="error"]) .fs-label { display: none; }
+body[data-page="billing"] .fs-btn:is([data-fs="done"], [data-fs="error"]) .fs-plane { visibility: hidden; }
+@keyframes fs-rise { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+body[data-page="billing"] .fs-ok { color: var(--fs-ok); stroke-width: 2.6; }
+body[data-page="billing"] .fs-bad { color: var(--fs-bad); stroke-width: 2.4; animation: fs-spin-in .45s cubic-bezier(.22, 1, .36, 1); }
+body[data-page="billing"] .fs-ok .fs-draw { stroke-dasharray: 24; stroke-dashoffset: 24; animation: fs-draw .4s cubic-bezier(.22, 1, .36, 1) forwards; }
+@keyframes fs-draw { to { stroke-dashoffset: 0; } }
+@keyframes fs-spin-in { from { transform: scale(.65) rotate(-120deg); opacity: 0; } to { transform: none; opacity: 1; } }
+body[data-page="billing"] .fs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body[data-page="billing"] .fs-btn:is([data-fs="fold"], [data-fs="wait"], [data-fs="fly"]) { cursor: progress; }
+body[data-page="billing"] .fs-btn:active:not([data-fs="ready"]) { transform: none !important; }
+/* The button shows the printing state itself */
+body[data-page="billing"] .print-loading { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="billing"] .fs-surface, body[data-page="billing"] .fs-label { transition: none; }
+  body[data-page="billing"] .fs-ok .fs-draw { animation: none; stroke-dashoffset: 0; }
+  body[data-page="billing"] .fs-bad { animation: none; }
+}
+body[data-page="billing"] .fs-btn.fs-btn:is(:hover, :focus, :active) { border-color: transparent !important; background: transparent !important; }
