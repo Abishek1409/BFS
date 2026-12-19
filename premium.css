@@ -431,3 +431,41 @@ body[data-page="billing"] .modal :is(input[type="text"], input[type="number"], i
 }
 body[data-page="billing"] .modal :is(input, select):focus { border-color: var(--pm-brass) !important; outline: none; }
 body[data-page="billing"] .modal p { color: var(--pm-muted); }
+
+/* =========================================================================
+   BACKGROUND: steam rising off the counter.
+   Soft cream puffs drift up from below the screen, swell and fade.
+   CSS only: transform and opacity, so no script runs and the GPU does it.
+   Panels are slightly see-through so the steam reads faintly behind them.
+   ========================================================================= */
+body[data-page="billing"] .steam-bg {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  background:
+    radial-gradient(120% 70% at 50% 110%, rgba(201, 165, 90, .07), transparent 60%),
+    var(--pm-ground);
+}
+body[data-page="billing"] .steam-bg span {
+  position: absolute; left: var(--x); bottom: 0;
+  width: var(--s); height: var(--s); margin-left: calc(var(--s) / -2);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(241, 232, 214, .9), rgba(241, 232, 214, .35) 45%, transparent 100%);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: pm-steam var(--d) linear var(--delay) infinite;
+}
+@keyframes pm-steam {
+  0%   { transform: translate3d(0, 40vh, 0) scale(.45); opacity: 0; }
+  15%  { opacity: var(--o); }
+  60%  { opacity: calc(var(--o) * .8); }
+  100% { transform: translate3d(var(--drift), -115vh, 0) scale(1.35); opacity: 0; }
+}
+body[data-page="billing"] .app-ui { position: relative; z-index: 1; }
+body[data-page="billing"] { background: var(--pm-ground) !important; }
+body[data-page="billing"] .app-header { background: rgba(20, 16, 12, .72) !important; }
+body[data-page="billing"] :is(.panel, .oq-list) { background: rgba(27, 22, 17, .80) !important; }
+/* Popups stay solid so text is always easy to read */
+body[data-page="billing"] .modal { background: var(--pm-surface) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="billing"] .steam-bg span { animation: none; opacity: calc(var(--o) * .6); transform: translate3d(0, -30vh, 0); }
+}
