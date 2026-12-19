@@ -469,3 +469,6 @@ body[data-page="billing"] .modal { background: var(--pm-surface) !important; }
 @media (prefers-reduced-motion: reduce) {
   body[data-page="billing"] .steam-bg span { animation: none; opacity: calc(var(--o) * .6); transform: translate3d(0, -30vh, 0); }
 }
+
+/* Bigger text on the billing page: every rem size above scales from this (was 20px) */
+html:has(body[data-page="billing"]) { font-size: 23px !important; }
