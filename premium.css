@@ -542,3 +542,54 @@ body[data-page="billing"] .print-loading { display: none !important; }
   body[data-page="billing"] .fs-bad { animation: none; }
 }
 body[data-page="billing"] .fs-btn.fs-btn:is(:hover, :focus, :active) { border-color: transparent !important; background: transparent !important; }
+
+/* =========================================================================
+   MENU CATEGORIES as jelly chips (jelly-radio.js, from React Bits JellyRadio).
+   Replaces the underline tabs above. Touch size, pill shape, cream when chosen.
+   ========================================================================= */
+body[data-page="billing"] .cat-tabs.jelly-radio {
+  --jr-chip: var(--pm-raised);
+  --jr-active: var(--pm-cream);
+  --jr-text: var(--pm-muted);
+  --jr-active-text: var(--pm-ground);
+  --jr-gap: 8px;
+  --jr-radius: 999px;
+  --jr-h: 2rem;
+  --jr-px: .85rem;
+  display: flex !important; flex-wrap: nowrap !important; align-items: center;
+  gap: var(--jr-gap) !important;
+  padding: var(--jr-pad-y, 6px) var(--jr-pad-x, 16px) !important;
+  margin: 0 2px; border-bottom: 1px solid var(--pm-line) !important;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  user-select: none; -webkit-user-select: none;
+}
+body[data-page="billing"] .cat-tabs.jelly-radio .jelly-radio__chip {
+  position: relative; flex: none; margin: 0 !important; padding: 0 !important;
+  border: 0 !important; border-radius: var(--jr-radius) !important; background: none !important; box-shadow: none !important;
+  color: inherit; cursor: pointer; outline: none; transform-origin: 50% 50%;
+  display: inline-flex; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+}
+body[data-page="billing"] .jelly-radio__chip[data-on="true"] { cursor: default; }
+body[data-page="billing"] .jelly-radio__skin {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  height: var(--jr-h); padding: 0 var(--jr-px);
+  border-radius: var(--jr-radius); overflow: hidden;
+  background: var(--jr-chip); color: var(--jr-text);
+  font-size: .74rem; font-weight: 500; line-height: 1; white-space: nowrap;
+  transition: transform 160ms cubic-bezier(.23, 1, .32, 1), background-color 200ms ease, color 200ms ease;
+}
+body[data-page="billing"] .jelly-radio__skin::before {
+  content: ""; position: absolute; inset: 0; background: var(--pm-cream); opacity: 0; pointer-events: none; transition: opacity 160ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  body[data-page="billing"] .jelly-radio__chip[data-on="false"]:hover .jelly-radio__skin::before { opacity: .07; }
+  body[data-page="billing"] .jelly-radio__chip[data-on="false"]:hover .jelly-radio__skin { color: var(--pm-cream); }
+}
+body[data-page="billing"] .jelly-radio__chip:active .jelly-radio__skin { transform: scale(.97); }
+body[data-page="billing"] .jelly-radio__chip[data-on="true"] .jelly-radio__skin { background: var(--jr-active); color: var(--jr-active-text); font-weight: 600; }
+body[data-page="billing"] .jelly-radio__chip:focus-visible { outline: none !important; }
+body[data-page="billing"] .jelly-radio__chip:focus-visible .jelly-radio__skin { outline: 1.5px solid var(--pm-brass-hi); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="billing"] .jelly-radio__chip:active .jelly-radio__skin { transform: none; }
+}

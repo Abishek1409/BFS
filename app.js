@@ -1102,9 +1102,13 @@ function buildCategoryTabs() {
   const icons = CAT_ICONS;
   const tabsEl = document.getElementById('catTabs');
   if (!tabsEl) return; // not on the billing page
-  tabsEl.innerHTML = cats.map(c =>
-    `<button class="cat-tab ${c===activeMenuCat?'active':''}" data-cat="${escMenu(c)}" onclick="filterCat(this, this.dataset.cat)">${escMenu(c)}</button>`
-  ).join('');
+  // Jelly chips (jelly-radio.js): the chosen category swells and pushes its neighbours
+  tabsEl.setAttribute('aria-label', 'Menu categories');
+  tabsEl.innerHTML = cats.map(c => {
+    const on = c === activeMenuCat;
+    return `<button type="button" role="radio" aria-checked="${on}" data-on="${on}" tabindex="${on ? 0 : -1}" class="cat-tab jelly-radio__chip ${on ? 'active' : ''}" data-cat="${escMenu(c)}" onclick="filterCat(this, this.dataset.cat)"><span class="jelly-radio__skin"><span class="jelly-radio__label">${escMenu(c)}</span></span></button>`;
+  }).join('');
+  if (window.BFS_jelly) window.BFS_jelly.mount(tabsEl);
 }
 
 function isMenuItemOutOfStock(item) {
@@ -1251,8 +1255,10 @@ function animateMenuItems(cat, q) {
 }
 
 function filterCat(btn, cat) {
-  document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
+  const tabs = Array.from(document.querySelectorAll('.cat-tab'));
+  tabs.forEach(t => t.classList.remove('active'));
   btn.classList.add('active');
+  if (window.BFS_jelly) window.BFS_jelly.select(btn.parentElement, tabs.indexOf(btn));
   renderMenuGrid(cat);
 }
 
