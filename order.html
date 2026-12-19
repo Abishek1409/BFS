@@ -355,6 +355,7 @@
           <button class="toggle-btn selected" data-val="Normal Sugar" onclick="selectToggle(this,'sugarGroup')">Normal</button>
           <button class="toggle-btn" data-val="Less Sugar" onclick="selectToggle(this,'sugarGroup')">Less Sugar</button>
           <button class="toggle-btn" data-val="No Sugar" onclick="selectToggle(this,'sugarGroup')">No Sugar</button>
+          <button class="toggle-btn hot-only" data-val="Brown Sugar" onclick="selectToggle(this,'sugarGroup')">Brown Sugar (+&#x20B9;5)</button>
         </div>
       </div>
       <div class="form-row" id="sizeRow">
@@ -599,6 +600,9 @@
         const g = document.getElementById(gid);
         g.querySelectorAll('.toggle-btn').forEach((b,i) => b.classList.toggle('selected', i === 0));
       });
+      // Brown Sugar (+Rs 5) is only for hot drinks
+      const isHot = specs.includes('sugar') && !specs.includes('ice');
+      document.querySelectorAll('#sugarGroup .toggle-btn.hot-only').forEach(b => { b.style.display = isHot ? '' : 'none'; });
       // Keep the order type the customer already picked for this cart
       const lastType = line ? line.orderType : (cart.length ? cart[cart.length - 1].orderType : 'Dine In');
       document.querySelectorAll('#orderTypeGroup .toggle-btn')
@@ -669,7 +673,8 @@
       const sizeExtra = (size === 'Large') ? 10 : 0;
       // Rs 5 extra for Take Away fresh juices below Rs 70 (same rule as billing, in menu-data.js)
       const takeAwayExtra = typeof window.BFS_takeAwayExtra === 'function' ? window.BFS_takeAwayExtra(currentItem, orderType) : 0;
-      const unitPrice = currentItem.price + sizeExtra + takeAwayExtra;
+      const sugarExtra = (sugar === 'Brown Sugar') ? 5 : 0; // Brown Sugar: Rs 5 extra per cup
+      const unitPrice = currentItem.price + sizeExtra + sugarExtra + takeAwayExtra;
 
       const parts = [];
       if (ice) parts.push(ice);

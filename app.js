@@ -1293,6 +1293,7 @@ function setModalItem(item) {
   document.getElementById('iceRow').style.display   = s.includes('ice')   ? '' : 'none';
   document.getElementById('sugarRow').style.display = s.includes('sugar') ? '' : 'none';
   document.getElementById('sizeRow').style.display  = s.includes('size')  ? '' : 'none';
+  showHotOnlySugar('sugarRow', isHotDrink(item));
 
   // Tea / Coffee: pick the type (Ginger, Cardamom, Masala...) with its own price
   const variantRow = document.getElementById('variantRow');
@@ -1351,12 +1352,36 @@ function getToggleVal(rowId) {
   return sel ? sel.dataset.val : null;
 }
 
-/** Price of one of the item as set up in the popup (type, size, take away). */
+// Brown Sugar: Rs 5 extra per cup, offered only on hot drinks (tea, coffee, Boost, Horlicks)
+const BROWN_SUGAR_EXTRA = 5;
+function isHotDrink(item) {
+  const s = (item && item.specs) || [];
+  return s.includes('sugar') && !s.includes('ice');
+}
+function brownSugarExtra(sugar) {
+  return sugar === 'Brown Sugar' ? BROWN_SUGAR_EXTRA : 0;
+}
+/** Shows the hot-only sugar buttons; if one was picked and is now hidden, goes back to Normal. */
+function showHotOnlySugar(rowId, show) {
+  const row = document.getElementById(rowId);
+  if (!row) return;
+  row.querySelectorAll('.toggle-btn.hot-only').forEach(b => {
+    b.style.display = show ? '' : 'none';
+    if (!show && b.classList.contains('selected')) {
+      b.classList.remove('selected');
+      const first = row.querySelector('.toggle-btn');
+      if (first) first.classList.add('selected');
+    }
+  });
+}
+
+/** Price of one of the item as set up in the popup (type, size, sugar, take away). */
 function modalUnitPrice() {
   if (!currentItem) return 0;
   const size = getToggleVal('sizeRow');
   const orderType = getToggleVal('orderTypeRow') || 'Dine In';
-  return currentItem.price + (size === 'Large' ? 10 : 0) + takeAwayExtraFor(currentItem, orderType);
+  const sugar = getToggleVal('sugarRow');
+  return currentItem.price + (size === 'Large' ? 10 : 0) + brownSugarExtra(sugar) + takeAwayExtraFor(currentItem, orderType);
 }
 
 function updateModalPrice() {
@@ -3292,7 +3317,8 @@ function verifyQrItemPrice(item, fallbackOrderType) {
   var large = item.size === 'Large' || /\blarge\b/i.test(String(item.spec || '') + ' ' + String(item.name || ''));
   var orderType = normalizeOrderType(item.orderType) || normalizeOrderType(fallbackOrderType) || 'Dine In';
   var extra = takeAwayExtraFor(menuItem, orderType);
-  var price = Number(menuItem.price) + (large ? 10 : 0) + extra;
+  var sugarExtra = item.sugar === 'Brown Sugar' && isHotDrink(menuItem) ? BROWN_SUGAR_EXTRA : 0;
+  var price = Number(menuItem.price) + (large ? 10 : 0) + sugarExtra + extra;
   return { price: price, qty: quantity, total: price * quantity, priceUnverified: false, emoji: menuItem.emoji, takeAwayExtra: extra };
 }
 
