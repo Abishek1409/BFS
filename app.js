@@ -1376,15 +1376,17 @@ function getToggleVal(rowId) {
 }
 
 // Brown Sugar: Rs 5 extra per glass, offered on hot drinks (tea, coffee, Boost, Horlicks)
-// and on milks (Badam Milk, Rose Milk). Milkshakes do not get it.
+// and on plain Milk. Rose Milk and Badam Milk are juices and do not get it.
 const BROWN_SUGAR_EXTRA = 5;
 function isHotDrink(item) {
   const s = (item && item.specs) || [];
   return s.includes('sugar') && !s.includes('ice');
 }
+function isPlainMilk(item) {
+  return /^milk$/i.test(String((item && item.name) || '').trim());
+}
 function allowsBrownSugar(item) {
-  const s = (item && item.specs) || [];
-  return isHotDrink(item) || (s.includes('sugar') && /\bmilk\b/i.test(String(item.name || '')));
+  return isHotDrink(item) || isPlainMilk(item);
 }
 function brownSugarExtra(sugar) {
   return sugar === 'Brown Sugar' ? BROWN_SUGAR_EXTRA : 0;
