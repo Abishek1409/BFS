@@ -1103,7 +1103,7 @@ function buildCategoryTabs() {
   const tabsEl = document.getElementById('catTabs');
   if (!tabsEl) return; // not on the billing page
   tabsEl.innerHTML = cats.map(c =>
-    `<button class="cat-tab ${c===activeMenuCat?'active':''}" data-cat="${escMenu(c)}" onclick="filterCat(this, this.dataset.cat)">${icons[c] ? icons[c] + ' ' : ''}${escMenu(c)}</button>`
+    `<button class="cat-tab ${c===activeMenuCat?'active':''}" data-cat="${escMenu(c)}" onclick="filterCat(this, this.dataset.cat)">${escMenu(c)}</button>`
   ).join('');
 }
 
@@ -1279,15 +1279,21 @@ function openModal(id, edit) {
   }
 
   setModalItem(item);
-  const addBtn = document.getElementById('modalAddBtn');
-  if (addBtn) addBtn.innerHTML = modalEdit ? '&#x2714; Save Changes' : '&#x2795; Add to Bill';
+  const addLabel = document.getElementById('modalAddLabel');
+  if (addLabel) addLabel.textContent = modalEdit ? 'Save changes' : 'Add to bill';
   document.getElementById('itemOverlay').classList.add('show');
 }
 
 /** Shows `item` in the popup: name, its options, the type buttons and the price. */
 function setModalItem(item) {
   currentItem = item;
-  document.getElementById('modalItemName').textContent = ((item.emoji || '') + ' ' + item.name).trim();
+  document.getElementById('modalItemName').textContent = item.name;
+  const photoEl = document.getElementById('modalPhoto');
+  if (photoEl) {
+    photoEl.innerHTML = item.img
+      ? `<img src="${escMenu(item.img)}" alt="" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'sheet-emoji',textContent:this.dataset.emoji}))" data-emoji="${escMenu(item.emoji || '')}">`
+      : `<span class="sheet-emoji">${escMenu(item.emoji || '')}</span>`;
+  }
 
   const s = item.specs || [];
   document.getElementById('iceRow').style.display   = s.includes('ice')   ? '' : 'none';
@@ -1302,11 +1308,15 @@ function setModalItem(item) {
     const members = group ? menuGroupMembers(group) : [];
     variantRow.style.display = members.length > 1 ? '' : 'none';
     if (members.length > 1) {
-      document.getElementById('variantLabel').textContent = group.emoji + ' ' + group.name + ' type';
+      document.getElementById('variantLabel').textContent = 'Choose ' + group.name.toLowerCase();
       document.getElementById('variantGroup').innerHTML = members.map(m => {
         const out = isMenuItemOutOfStock(m);
-        return `<button type="button" class="toggle-btn variant-btn${m.id === item.id ? ' selected' : ''}"${out ? ' disabled title="Out of stock"' : ''} onclick="selectVariant(${m.id})">` +
-          `<span class="variant-name">${escMenu(m.name)}</span><span class="variant-price">&#x20B9;${escMenu(m.price)}</span></button>`;
+        const thumb = m.img
+          ? `<img class="variant-thumb" src="${escMenu(m.img)}" alt="" loading="lazy" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'variant-thumb variant-emoji',textContent:this.dataset.emoji}))" data-emoji="${escMenu(m.emoji || '')}">`
+          : `<span class="variant-thumb variant-emoji">${escMenu(m.emoji || '')}</span>`;
+        return `<button type="button" class="variant-btn${m.id === item.id ? ' selected' : ''}" aria-pressed="${m.id === item.id}"${out ? ' disabled title="Out of stock"' : ''} onclick="selectVariant(${m.id})">` +
+          thumb + `<span class="variant-name">${escMenu(m.name)}</span><span class="variant-price">&#x20B9;${escMenu(m.price)}</span>` +
+          (out ? '<span class="variant-out">Out of stock</span>' : '') + `</button>`;
       }).join('');
     }
   }
@@ -1389,7 +1399,9 @@ function updateModalPrice() {
   if (!el || !currentItem) return;
   const qty = Math.max(1, parseInt(document.getElementById('modalQty').value) || 1);
   const unit = modalUnitPrice();
-  el.innerHTML = '&#x20B9;' + unit + ' each' + (qty > 1 ? ' &middot; &#x20B9;' + (unit * qty) + ' total' : '');
+  el.innerHTML = '&#x20B9;' + unit + (qty > 1 ? '<span class="price-each"> each</span>' : '');
+  const totalEl = document.getElementById('modalAddTotal');
+  if (totalEl) totalEl.innerHTML = '&#x20B9;' + (unit * qty);
 }
 
 // Rs 5 extra per glass for Take Away fresh juices priced below Rs 70 (rule lives in menu-data.js)
@@ -1537,9 +1549,9 @@ function renderBill() {
   renderTablePicker();
 
   if (billItems.length === 0) {
-    list.innerHTML = `<div class="empty-bill"><span class="icon">&#x1F6D2;</span>No items yet. Tap any menu item to add.</div>`;
+    list.innerHTML = `<div class="empty-bill">Tap an item on the menu to start this bill.</div>`;
     totalsEl.style.display = 'none';
-    var pLabel = document.getElementById('printBtnLabel'); if (pLabel) pLabel.textContent = addOnOrderId ? 'Tap menu items to add' : 'Print Bill';
+    var pLabel = document.getElementById('printBtnLabel'); if (pLabel) pLabel.textContent = addOnOrderId ? 'Tap menu items to add' : 'Print bill';
     return;
   }
 
@@ -1551,7 +1563,7 @@ function renderBill() {
     return `
       <div class="bill-item">
         <div class="bill-item-info">
-          <div class="bill-item-name">${escMenu(item.emoji)} ${escMenu(item.name)}</div>
+          <div class="bill-item-name">${escMenu(item.name)}</div>
           <div class="bill-item-spec">${spec}</div>
         </div>
         <div class="bill-item-qty-price">
@@ -1577,7 +1589,7 @@ function renderBill() {
   var totalItems = billItems.reduce(function(s,i){ return s + (i.qty||0); }, 0);
   var pLabel = document.getElementById('printBtnLabel'); if (pLabel) pLabel.textContent = addOnOrderId
     ? 'Adding ' + totalItems + ' item' + (totalItems === 1 ? '' : 's') + ': choose below'
-    : 'Print Bill (' + totalItems + ' items)';
+    : 'Print bill (' + totalItems + (totalItems === 1 ? ' item)' : ' items)');
 }
 
 /** Choices shown under a bill line and saved as its "spec" (ice, sugar, size, note). */
@@ -3701,7 +3713,7 @@ function renderQueue() {
   badge.textContent = orderQueue.length;
 
   if (orderQueue.length === 0) {
-    list.innerHTML = '<div class="oq-empty"><span class="icon">\u2705</span>No pending orders.</div>';
+    list.innerHTML = '<div class="oq-empty">No orders waiting.</div>';
     return;
   }
 
@@ -4028,12 +4040,12 @@ function updateAddOnBanner() {
 // The three option buttons are relabelled while adding items to a bill in the queue
 function updateBillOptionLabels(adding) {
   var labels = adding
-    ? { optCustomerBtn: ['🧾 Counter Bill', 'Add the items and print the updated full bill on the counter printer (Printer 1)'],
-        optKitchenBtn:  ['👨‍🍳 Kitchen Bill', 'Add the items and send only the new items to the kitchen printer (Printer 2)'],
-        optSaveBtn:     ['💾 Save Bill (No Print)', 'Add the items to the bill without printing anything'] }
-    : { optCustomerBtn: ['🧾 Customer Bill', 'Print only the customer bill (Printer 1)'],
-        optKitchenBtn:  ['👨‍🍳 Kitchen Ticket', 'Print only the kitchen ticket (Printer 2)'],
-        optSaveBtn:     ['📝 Save to History (No Print)', 'Customer ate without asking for a bill: save the sale to history without printing'] };
+    ? { optCustomerBtn: ['Counter bill', 'Add the items and print the updated full bill on the counter printer (Printer 1)'],
+        optKitchenBtn:  ['Kitchen bill', 'Add the items and send only the new items to the kitchen printer (Printer 2)'],
+        optSaveBtn:     ['Save without printing', 'Add the items to the bill without printing anything'] }
+    : { optCustomerBtn: ['Customer bill', 'Print only the customer bill (Printer 1)'],
+        optKitchenBtn:  ['Kitchen ticket', 'Print only the kitchen ticket (Printer 2)'],
+        optSaveBtn:     ['Save without printing', 'Customer ate without asking for a bill: save the sale to history without printing'] };
   Object.keys(labels).forEach(function(id) {
     var btn = document.getElementById(id);
     if (!btn || btn.textContent === labels[id][0]) return;

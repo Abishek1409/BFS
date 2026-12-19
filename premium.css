@@ -1,0 +1,433 @@
+/* =========================================================================
+   PREMIUM: refinement layer for the billing page. Loaded after luxe.css.
+   Idea: a tea counter after dark. Roasted brown black, one brass tone used
+   only where it means something (selected, primary action, money).
+   No glow, no gold gradients, no glass. Hairlines and solid surfaces.
+   Type: Schibsted Grotesk for everything. Hierarchy comes from size and
+         weight, numbers are tabular so prices line up.
+   ========================================================================= */
+
+@font-face {
+  font-family: 'Schibsted Grotesk';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('assets/fonts/SchibstedGrotesk.woff2') format('woff2');
+}
+
+body[data-page="billing"] {
+  --pm-ground:  #14100c;
+  --pm-surface: #1b1611;
+  --pm-raised:  #241d16;
+  --pm-hover:   #2c241b;
+  --pm-line:    rgba(226, 204, 158, .10);
+  --pm-line-2:  rgba(226, 204, 158, .20);
+  --pm-brass:   #c9a55a;
+  --pm-brass-hi:#e6cf95;
+  --pm-on-brass:#1a130a;
+  --pm-cream:   #f1e8d6;
+  --pm-muted:   #a59880;
+  --pm-faint:   #706653;
+  --pm-sans: 'Schibsted Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --pm-serif: var(--pm-sans);
+  --pm-r-ctl: 8px;
+  --pm-r-panel: 14px;
+  --pm-r-sheet: 18px;
+
+  background: var(--pm-ground) !important;
+  color: var(--pm-cream);
+}
+/* luxe.css forces Arial with an id-weight selector; this one is one step heavier */
+html body[data-page="billing"],
+html body[data-page="billing"] :is(#_, *):not(.printer-ip) {
+  font-family: 'Schibsted Grotesk', 'Segoe UI', system-ui, sans-serif !important;
+  font-synthesis: none;
+}
+/* Tabular figures only where numbers stack (prices, totals, qty) */
+body[data-page="billing"] :is(.item-price, .bill-item-total, .bill-item-unit, .total-row, .modal-price, .variant-price, .add-total, .bill-badge, .oq-badge, .qty-stepper input, .qty-val, .bill-no-input) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Quiet ground: drop the animated gold waves behind everything */
+body[data-page="billing"] .gradient-waves-bg,
+body[data-page="billing"] #gradient-waves-root,
+body[data-page="billing"] canvas.prism-bg { display: none !important; }
+
+/* Labels, headings and buttons: no display caps font, sentence case */
+body[data-page="billing"] :is(h1,h2,h3,h4,.panel-head,.oq-title,.hist-head,.nav-item,.cat-tab,button,.btn,.btn-print,
+  .btn-print-alt,.btn-clear,.toggle-btn,.bill-badge,.oq-badge,.item-cat-badge,.added-badge,.printer-chip,.item-price,
+  .bill-item-total,.total-row.grand,.modal-price,.form-row label,.bill-number-row label,.customer-row label,.table-row-label) {
+  font-family: var(--pm-sans) !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  text-shadow: none !important;
+}
+
+/* ---------- Header ---------- */
+body[data-page="billing"] .app-header {
+  background: var(--pm-ground) !important;
+  border-bottom: 1px solid var(--pm-line) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding: 10px 22px !important;
+}
+body[data-page="billing"] .app-header::after { display: none !important; }
+body[data-page="billing"] .site-logo { width: 40px !important; height: 40px !important; border-radius: 10px !important; box-shadow: none !important; }
+body[data-page="billing"] .app-header h1 {
+  font-size: 1.05rem !important; font-weight: 600 !important; letter-spacing: -.01em !important;
+  color: var(--pm-cream) !important;
+  background: none !important; -webkit-text-fill-color: currentColor !important;
+}
+body[data-page="billing"] .app-header small { color: var(--pm-faint) !important; font-size: .62rem !important; letter-spacing: 0 !important; }
+body[data-page="billing"] .bill-badge {
+  background: transparent !important; border: 1px solid var(--pm-line-2) !important;
+  color: var(--pm-cream) !important; border-radius: var(--pm-r-ctl) !important;
+  font-size: .8rem !important; font-weight: 600 !important; padding: 7px 14px !important; box-shadow: none !important;
+}
+body[data-page="billing"] .hamburger-btn {
+  background: transparent !important; border: 1px solid var(--pm-line-2) !important; border-radius: var(--pm-r-ctl) !important; box-shadow: none !important;
+}
+body[data-page="billing"] .hamburger-btn span { background: var(--pm-cream) !important; width: 18px !important; height: 1.5px !important; }
+
+/* Side menu */
+body[data-page="billing"] .nav-panel { background: var(--pm-surface) !important; border-left: 1px solid var(--pm-line) !important; box-shadow: -20px 0 50px rgba(0,0,0,.45) !important; }
+body[data-page="billing"] .nav-panel .hist-head { color: var(--pm-cream) !important; font-size: .95rem !important; font-weight: 600 !important; }
+body[data-page="billing"] .nav-item {
+  background: transparent !important; border: 0 !important; border-radius: var(--pm-r-ctl) !important;
+  color: var(--pm-cream) !important; font-size: .85rem !important; font-weight: 500 !important; padding: 12px 14px !important; text-align: left;
+}
+body[data-page="billing"] .nav-item:hover { background: var(--pm-raised) !important; color: var(--pm-brass-hi) !important; }
+
+/* ---------- Panels ---------- */
+body[data-page="billing"] :is(.panel, .oq-list, .modal) {
+  background: var(--pm-surface) !important;
+  border: 1px solid var(--pm-line) !important;
+  border-radius: var(--pm-r-panel) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+body[data-page="billing"] .panel-head {
+  color: var(--pm-cream) !important; font-size: .95rem !important; font-weight: 600 !important;
+  padding: 16px 18px 12px !important; border-bottom: 0 !important; background: transparent !important;
+}
+body[data-page="billing"] .panel-head svg { display: none !important; }
+
+/* Search */
+body[data-page="billing"] .menu-search { padding: 0 18px 10px !important; }
+body[data-page="billing"] .menu-search input {
+  background: var(--pm-raised) !important; border: 1px solid transparent !important;
+  border-radius: var(--pm-r-ctl) !important; color: var(--pm-cream) !important;
+  font-size: .8rem !important; padding: 11px 14px !important; box-shadow: none !important;
+}
+body[data-page="billing"] .menu-search input:focus { border-color: var(--pm-brass) !important; box-shadow: none !important; }
+body[data-page="billing"] input::placeholder, body[data-page="billing"] textarea::placeholder { color: var(--pm-faint) !important; }
+
+/* Category tabs: text with an underline, not pills */
+body[data-page="billing"] .cat-tabs {
+  display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; gap: 4px !important;
+  padding: 0 18px !important; border-bottom: 1px solid var(--pm-line) !important; scrollbar-width: none;
+}
+body[data-page="billing"] .cat-tabs::-webkit-scrollbar { display: none; }
+body[data-page="billing"] .cat-tab {
+  flex: none; background: transparent !important; border: 0 !important; border-radius: 0 !important;
+  border-bottom: 2px solid transparent !important; box-shadow: none !important;
+  color: var(--pm-muted) !important; font-size: .78rem !important; font-weight: 500 !important;
+  padding: 10px 10px 11px !important; margin-bottom: -1px; white-space: nowrap;
+}
+body[data-page="billing"] .cat-tab:hover { color: var(--pm-cream) !important; background: transparent !important; }
+body[data-page="billing"] .cat-tab.active {
+  color: var(--pm-cream) !important; background: transparent !important;
+  border-bottom-color: var(--pm-brass) !important; font-weight: 600 !important;
+}
+
+/* ---------- Menu cards ---------- */
+body[data-page="billing"] .menu-grid { gap: 14px !important; padding: 16px 18px 18px !important; }
+body[data-page="billing"] .menu-card {
+  background: transparent !important; border: 0 !important; border-radius: 12px !important;
+  box-shadow: none !important; padding: 0 !important; overflow: visible !important;
+  transform: none !important; text-align: left !important;
+}
+body[data-page="billing"] .menu-card::before, body[data-page="billing"] .menu-card::after { display: none !important; }
+body[data-page="billing"] .menu-card .item-photo {
+  width: 100% !important; aspect-ratio: 4 / 3 !important; height: auto !important;
+  object-fit: cover !important; border-radius: 12px !important; margin: 0 0 10px !important;
+  background: var(--pm-raised) !important; transition: filter .15s;
+}
+body[data-page="billing"] .menu-card:hover .item-photo { filter: brightness(1.08); }
+body[data-page="billing"] .menu-card:active .item-photo { filter: brightness(.9); }
+body[data-page="billing"] .menu-card .item-name {
+  font-size: .85rem !important; font-weight: 500 !important;
+  color: var(--pm-cream) !important; padding: 0 2px !important; line-height: 1.2 !important;
+}
+body[data-page="billing"] .menu-card .item-price {
+  font-size: .8rem !important; font-weight: 600 !important; color: var(--pm-muted) !important;
+  padding: 2px 2px 0 !important; margin: 0 !important;
+}
+body[data-page="billing"] .menu-card .item-cat-badge {
+  top: 8px !important; right: 8px !important; left: auto !important;
+  background: rgba(20, 16, 12, .78) !important; border: 0 !important; border-radius: 6px !important;
+  color: var(--pm-cream) !important; font-size: .58rem !important; font-weight: 600 !important; padding: 3px 7px !important;
+  backdrop-filter: none !important; box-shadow: none !important;
+}
+/* Only the multi-type cards keep a badge; "Hot", "Cold" repeat the tab */
+body[data-page="billing"] .menu-card:not(.menu-group-card) .item-cat-badge { display: none !important; }
+body[data-page="billing"] .added-badge { background: var(--pm-brass) !important; color: var(--pm-on-brass) !important; box-shadow: none !important; }
+body[data-page="billing"] .menu-card:focus-visible { outline: 2px solid var(--pm-brass-hi) !important; outline-offset: 3px; }
+
+/* ---------- Orders queue ---------- */
+body[data-page="billing"] .oq-head { padding: 4px 2px 8px !important; }
+body[data-page="billing"] .oq-title { color: var(--pm-cream) !important; font-size: .9rem !important; font-weight: 600 !important; }
+body[data-page="billing"] .oq-badge {
+  background: var(--pm-raised) !important; color: var(--pm-cream) !important; border: 0 !important;
+  border-radius: 6px !important; font-size: .7rem !important; box-shadow: none !important;
+}
+body[data-page="billing"] .oq-connection { font-size: .68rem !important; }
+body[data-page="billing"] :is(.oq-connect-btn, .oq-clear-btn) {
+  background: transparent !important; border: 1px solid var(--pm-line-2) !important; border-radius: var(--pm-r-ctl) !important;
+  color: var(--pm-muted) !important; font-size: .68rem !important; font-weight: 500 !important; padding: 6px 10px !important; box-shadow: none !important;
+}
+body[data-page="billing"] .oq-empty { color: var(--pm-faint) !important; font-size: .78rem !important; padding: 16px !important; }
+
+/* ---------- Bill ---------- */
+body[data-page="billing"] :is(.bill-number-row, .customer-row, .table-row) {
+  border-bottom: 1px solid var(--pm-line) !important; padding: 10px 18px !important; background: transparent !important;
+}
+body[data-page="billing"] :is(.bill-number-row label, .customer-row label, .table-row-label) {
+  color: var(--pm-muted) !important; font-size: .72rem !important; font-weight: 500 !important; min-width: 74px;
+}
+body[data-page="billing"] :is(.bill-no-input, .customer-row input, .form-row textarea, .qty-stepper input) {
+  background: var(--pm-raised) !important; border: 1px solid transparent !important; border-radius: var(--pm-r-ctl) !important;
+  color: var(--pm-cream) !important; box-shadow: none !important; font-size: .8rem !important;
+}
+body[data-page="billing"] :is(.bill-no-input, .customer-row input, .form-row textarea, .qty-stepper input):focus { border-color: var(--pm-brass) !important; outline: none; }
+body[data-page="billing"] .table-chip {
+  background: transparent !important; border: 1px solid var(--pm-line-2) !important; border-radius: var(--pm-r-ctl) !important;
+  color: var(--pm-cream) !important; font-size: .72rem !important; font-weight: 500 !important; height: 32px; min-width: 36px;
+}
+body[data-page="billing"] .table-chip.selected { background: var(--pm-cream) !important; border-color: var(--pm-cream) !important; color: var(--pm-ground) !important; font-weight: 600 !important; }
+
+body[data-page="billing"] .bill-items-list { padding: 4px 18px !important; background: transparent !important; border-bottom: 1px solid var(--pm-line) !important; }
+body[data-page="billing"] .empty-bill { color: var(--pm-faint) !important; font-size: .78rem !important; padding: 36px 10px !important; }
+body[data-page="billing"] .empty-bill .icon { display: none !important; }
+body[data-page="billing"] .bill-item { border-bottom: 1px solid var(--pm-line) !important; padding: 12px 0 !important; background: transparent !important; border-radius: 0 !important; }
+body[data-page="billing"] .bill-item:hover { background: transparent !important; }
+body[data-page="billing"] .bill-item-name { font-size: .8rem !important; font-weight: 500 !important; color: var(--pm-cream) !important; }
+body[data-page="billing"] .bill-item-spec { color: var(--pm-muted) !important; font-size: .66rem !important; }
+body[data-page="billing"] .bill-item-unit { color: var(--pm-faint) !important; font-size: .64rem !important; }
+body[data-page="billing"] .bill-item-total { color: var(--pm-cream) !important; font-size: .85rem !important; font-weight: 600 !important; }
+body[data-page="billing"] :is(.bill-item-edit, .bill-item-del) {
+  background: transparent !important; border: 0 !important; color: var(--pm-faint) !important; border-radius: 6px !important; box-shadow: none !important;
+}
+body[data-page="billing"] :is(.bill-item-edit, .bill-item-del):hover { color: var(--pm-cream) !important; background: var(--pm-raised) !important; }
+
+body[data-page="billing"] .bill-totals { padding: 12px 18px !important; }
+body[data-page="billing"] .total-row { color: var(--pm-muted) !important; font-size: .75rem !important; }
+body[data-page="billing"] .total-row.grand {
+  border-top: 0 !important; color: var(--pm-cream) !important; font-size: 1.05rem !important; font-weight: 600 !important; padding-top: 6px !important;
+}
+body[data-page="billing"] .total-row.grand span:last-child { color: var(--pm-cream) !important; font-size: 1.35rem !important; }
+
+/* Printer strip */
+body[data-page="billing"] .bill-actions { padding: 14px 18px 18px !important; gap: 8px !important; }
+body[data-page="billing"] .printer-chip {
+  background: transparent !important; border: 0 !important; color: var(--pm-muted) !important;
+  font-size: .66rem !important; font-weight: 500 !important; padding: 0 8px 0 0 !important;
+}
+body[data-page="billing"] .printer-gear { background: transparent !important; border: 1px solid var(--pm-line-2) !important; color: var(--pm-muted) !important; border-radius: var(--pm-r-ctl) !important; }
+
+/* ---------- Buttons ---------- */
+body[data-page="billing"] :is(.btn-print, .btn-primary) {
+  background: var(--pm-brass) !important; color: var(--pm-on-brass) !important;
+  border: 0 !important; border-radius: 10px !important; box-shadow: none !important;
+  font-size: .85rem !important; font-weight: 600 !important; filter: none !important;
+  transition: background-color .15s, transform .1s;
+}
+body[data-page="billing"] :is(.btn-print, .btn-primary):hover { background: var(--pm-brass-hi) !important; }
+body[data-page="billing"] :is(.btn-print, .btn-primary):active { transform: scale(.985); }
+body[data-page="billing"] .btn-print svg { display: none; }
+body[data-page="billing"] :is(.btn-print-alt, .btn-secondary) {
+  background: transparent !important; color: var(--pm-cream) !important;
+  border: 1px solid var(--pm-line-2) !important; border-radius: 10px !important; box-shadow: none !important;
+  font-size: .72rem !important; font-weight: 500 !important;
+}
+body[data-page="billing"] :is(.btn-print-alt, .btn-secondary):hover { background: var(--pm-raised) !important; border-color: var(--pm-line-2) !important; }
+body[data-page="billing"] .btn-clear {
+  background: transparent !important; border: 0 !important; color: var(--pm-faint) !important;
+  font-size: .7rem !important; font-weight: 500 !important; box-shadow: none !important; text-decoration: underline; text-underline-offset: 3px;
+}
+body[data-page="billing"] .btn-clear:hover { color: var(--pm-cream) !important; background: transparent !important; }
+
+/* Toggles used in every popup: a segmented control */
+body[data-page="billing"] .toggle-group {
+  display: flex !important; gap: 0 !important; padding: 3px !important;
+  background: var(--pm-raised) !important; border-radius: 10px !important; flex-wrap: nowrap !important;
+}
+body[data-page="billing"] .toggle-btn {
+  flex: 1 1 0 !important; min-width: 0 !important;
+  background: transparent !important; border: 0 !important; border-radius: 8px !important; box-shadow: none !important;
+  color: var(--pm-muted) !important; font-size: .75rem !important; font-weight: 500 !important;
+  padding: 10px 6px !important; line-height: 1.15 !important; white-space: nowrap;
+  transition: background-color .15s, color .15s;
+}
+body[data-page="billing"] .toggle-btn:hover { color: var(--pm-cream) !important; }
+body[data-page="billing"] .toggle-btn.selected {
+  background: var(--pm-cream) !important; color: var(--pm-ground) !important; font-weight: 600 !important;
+}
+body[data-page="billing"] .toggle-btn .opt-extra { font-weight: 500; opacity: .7; margin-left: 2px; }
+
+/* Generic popups (admin login, edit bill, printers) */
+body[data-page="billing"] .overlay { background: rgba(10, 8, 6, .72) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+body[data-page="billing"] .modal { border-radius: var(--pm-r-sheet) !important; box-shadow: 0 30px 80px rgba(0, 0, 0, .55) !important; }
+body[data-page="billing"] .modal h3 { color: var(--pm-cream) !important; font-weight: 600 !important; letter-spacing: -.01em !important; }
+body[data-page="billing"] .form-row label { color: var(--pm-muted) !important; font-size: .7rem !important; font-weight: 500 !important; margin-bottom: 8px !important; }
+
+/* =========================================================================
+   ITEM SHEET (tap Tea, Coffee, any item)
+   ┌──────────────┬─────────────────────────────┐
+   │   photo      │  type cards (big, photos)   │
+   │              │  order · sugar · ice · size │
+   │  Masala Tea  │  note                       │
+   │  ₹20         │                             │
+   ├──────────────┴─────────────────────────────┤
+   │  − 1 +                 Cancel  Add  ₹20    │
+   └────────────────────────────────────────────┘
+   ========================================================================= */
+body[data-page="billing"] #itemOverlay .modal.item-sheet {
+  width: min(1040px, 94vw) !important; max-width: none !important;
+  max-height: 90vh !important; padding: 0 !important; overflow: hidden !important;
+  display: grid !important;
+  grid-template-columns: 330px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: "hero body" "foot foot";
+  animation: pm-sheet-in .18s ease-out;
+}
+@keyframes pm-sheet-in { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
+
+body[data-page="billing"] .sheet-hero {
+  grid-area: hero; display: flex; flex-direction: column;
+  background: var(--pm-ground); border-right: 1px solid var(--pm-line);
+}
+body[data-page="billing"] .sheet-photo {
+  aspect-ratio: 1 / 1; width: 100%; overflow: hidden; background: var(--pm-raised);
+  display: grid; place-items: center;
+}
+body[data-page="billing"] .sheet-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+body[data-page="billing"] .sheet-emoji { font-size: 5rem; }
+body[data-page="billing"] .sheet-hero-text { padding: 22px 24px 24px; }
+body[data-page="billing"] .item-sheet h3#modalItemName {
+  font-weight: 600 !important; letter-spacing: -.02em !important;
+  font-size: 1.6rem !important; line-height: 1.1 !important; color: var(--pm-cream) !important; margin: 0 0 8px !important;
+}
+body[data-page="billing"] .item-sheet .modal-price {
+  font-size: 1.15rem !important; font-weight: 600 !important; color: var(--pm-brass-hi) !important; margin: 0 !important;
+}
+body[data-page="billing"] .item-sheet .price-each { color: var(--pm-muted); font-weight: 400; font-size: .8em; }
+
+body[data-page="billing"] .sheet-body {
+  grid-area: body; overflow-y: auto; padding: 24px 28px 8px; min-height: 0;
+}
+body[data-page="billing"] .sheet-body .form-row { margin-bottom: 22px !important; }
+
+/* Tea / coffee type cards: large enough to tell apart at a glance */
+body[data-page="billing"] .item-sheet .variant-group {
+  display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 10px !important;
+}
+body[data-page="billing"] .item-sheet .variant-btn {
+  position: relative; display: grid !important;
+  grid-template-columns: 64px minmax(0, 1fr); grid-template-rows: auto auto;
+  column-gap: 12px; align-items: center; text-align: left;
+  min-height: 84px; padding: 10px 14px 10px 10px !important;
+  background: var(--pm-raised) !important; border: 1.5px solid transparent !important; border-radius: 12px !important;
+  color: var(--pm-cream) !important; box-shadow: none !important; cursor: pointer;
+  transition: border-color .15s, background-color .15s;
+}
+body[data-page="billing"] .item-sheet .variant-btn:hover:not(:disabled) { background: var(--pm-hover) !important; }
+body[data-page="billing"] .item-sheet .variant-btn.selected { border-color: var(--pm-brass) !important; background: var(--pm-hover) !important; }
+body[data-page="billing"] .item-sheet .variant-btn.selected::after {
+  content: ""; position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--pm-brass);
+}
+body[data-page="billing"] .variant-thumb {
+  grid-row: 1 / 3; width: 64px; height: 64px; border-radius: 8px; object-fit: cover; background: var(--pm-surface);
+}
+body[data-page="billing"] .variant-emoji { display: grid; place-items: center; font-size: 1.6rem; }
+body[data-page="billing"] .item-sheet .variant-name {
+  align-self: end; font-size: .85rem; font-weight: 500; line-height: 1.15; overflow-wrap: normal; word-break: normal; hyphens: manual;
+}
+body[data-page="billing"] .item-sheet .variant-price {
+  align-self: start; margin-top: 4px; font-size: .78rem; font-weight: 600; color: var(--pm-muted); opacity: 1 !important;
+}
+body[data-page="billing"] .item-sheet .variant-btn.selected .variant-price { color: var(--pm-brass-hi); }
+body[data-page="billing"] .item-sheet .variant-btn:disabled { opacity: .4; cursor: not-allowed; text-decoration: none !important; }
+body[data-page="billing"] .variant-out { position: absolute; bottom: 8px; right: 10px; font-size: .55rem; color: var(--pm-muted); }
+
+body[data-page="billing"] .item-sheet textarea { width: 100%; resize: vertical; min-height: 64px; padding: 12px 14px !important; }
+
+/* Footer: quantity left, actions right, the running total sits on the button */
+body[data-page="billing"] .sheet-foot {
+  grid-area: foot; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 20px; border-top: 1px solid var(--pm-line); background: var(--pm-surface);
+}
+body[data-page="billing"] .sheet-foot .qty-stepper { gap: 0 !important; background: var(--pm-raised); border-radius: 10px; padding: 3px; }
+body[data-page="billing"] .sheet-foot .qty-stepper button {
+  width: 44px !important; height: 44px !important; border: 0 !important; border-radius: 8px !important;
+  background: transparent !important; color: var(--pm-cream) !important; font-size: 1.2rem !important; box-shadow: none !important;
+}
+body[data-page="billing"] .sheet-foot .qty-stepper button:hover { background: var(--pm-hover) !important; }
+body[data-page="billing"] .sheet-foot .qty-stepper input {
+  width: 52px !important; background: transparent !important; text-align: center; font-size: .95rem !important; font-weight: 600; -moz-appearance: textfield;
+}
+body[data-page="billing"] .sheet-foot .qty-stepper input::-webkit-inner-spin-button,
+body[data-page="billing"] .sheet-foot .qty-stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+body[data-page="billing"] .sheet-foot-actions { display: flex; gap: 10px; }
+body[data-page="billing"] .sheet-foot-actions .btn { min-height: 50px; padding: 0 22px !important; }
+body[data-page="billing"] #modalAddBtn { display: inline-flex; align-items: center; gap: 18px; min-width: 230px; justify-content: space-between; }
+body[data-page="billing"] #modalAddBtn .add-total { font-weight: 700; }
+
+/* Narrow screens: photo becomes a band, cards go two across */
+@media (max-width: 820px) {
+  body[data-page="billing"] #itemOverlay .modal.item-sheet {
+    grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "hero" "body" "foot"; width: 100vw !important; max-height: 94vh !important;
+  }
+  body[data-page="billing"] .sheet-hero { flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid var(--pm-line); }
+  body[data-page="billing"] .sheet-photo { width: 110px; flex: none; }
+  body[data-page="billing"] .sheet-hero-text { padding: 14px 18px; }
+  body[data-page="billing"] .item-sheet h3#modalItemName { font-size: 1.3rem !important; }
+  body[data-page="billing"] .item-sheet .variant-group { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  body[data-page="billing"] .sheet-body { padding: 18px 16px 4px; }
+  body[data-page="billing"] #modalAddBtn { min-width: 0; white-space: nowrap; gap: 12px; }
+  body[data-page="billing"] .item-sheet .variant-btn { grid-template-columns: 48px minmax(0, 1fr); column-gap: 10px; min-height: 70px; padding: 8px 10px 8px 8px !important; }
+  body[data-page="billing"] .variant-thumb { width: 48px; height: 48px; }
+  body[data-page="billing"] .item-sheet .variant-name { font-size: .75rem; }
+  body[data-page="billing"] .item-sheet .toggle-btn { white-space: normal; font-size: .68rem !important; padding: 9px 4px !important; }
+  body[data-page="billing"] .toggle-btn .opt-extra { display: block; margin: 1px 0 0; }
+  body[data-page="billing"] .sheet-foot-actions .btn-secondary { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="billing"] #itemOverlay .modal.item-sheet { animation: none; }
+  body[data-page="billing"] * { transition: none !important; }
+}
+
+/* Bill line quantity buttons */
+body[data-page="billing"] .bill-item .qty-stepper button {
+  width: 26px !important; height: 26px !important; border-radius: 6px !important;
+  background: var(--pm-raised) !important; border: 0 !important; color: var(--pm-cream) !important;
+  font-size: .8rem !important; box-shadow: none !important;
+}
+body[data-page="billing"] .bill-item .qty-stepper button:hover:not(:disabled) { background: var(--pm-hover) !important; color: var(--pm-brass-hi) !important; }
+body[data-page="billing"] .bill-item .qty-stepper .qty-val { color: var(--pm-cream) !important; font-size: .8rem !important; font-weight: 600; min-width: 22px; }
+
+@media (max-width: 600px) {
+  body[data-page="billing"] .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px !important; padding: 14px !important; }
+  body[data-page="billing"] .app-header h1 { font-size: .9rem !important; }
+}
+
+/* Printer settings and other long popups */
+body[data-page="billing"] .modal h4 { color: var(--pm-cream) !important; font-size: .85rem !important; font-weight: 600 !important; }
+body[data-page="billing"] .modal :is(input[type="text"], input[type="number"], input[type="password"], select) {
+  background: var(--pm-raised) !important; border: 1px solid transparent !important; border-radius: var(--pm-r-ctl) !important;
+  color: var(--pm-cream) !important; font-size: .78rem !important; padding: 10px 12px !important; box-shadow: none !important;
+}
+body[data-page="billing"] .modal :is(input, select):focus { border-color: var(--pm-brass) !important; outline: none; }
+body[data-page="billing"] .modal p { color: var(--pm-muted); }
