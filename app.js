@@ -1178,8 +1178,9 @@ function renderMenuGrid(cat) {
     if (members.length < 2) { cards.push(item); return; }
     if (groupSeen[group.key]) return;
     groupSeen[group.key] = true;
-    // While searching ("ginger"), the popup opens on the matching type
-    const matches = items.filter(group.test);
+    // Tapping the card opens on the normal tea / coffee (first in members).
+    // While searching ("ginger"), the popup opens on the matching type instead.
+    const matches = q ? members.filter(m => items.includes(m)) : members;
     cards.push({ group, members, open: matches.find(m => !isMenuItemOutOfStock(m)) || members.find(m => !isMenuItemOutOfStock(m)) || members[0] });
   });
   document.getElementById('menuGrid').innerHTML = cards.map((item, idx) => {
@@ -1202,11 +1203,17 @@ function renderMenuGrid(cat) {
 /* ===== MENU GROUPS: one card for all teas, one for all coffees ===== */
 // Hot drinks only, so Cold Coffee and Watermelon Iced Tea keep their own cards.
 const MENU_GROUPS = [
-  { key: 'tea',    name: 'Tea',    emoji: '\u{1F375}', test: i => i.cat === 'Hot' && /\btea\b/i.test(i.name) },
-  { key: 'coffee', name: 'Coffee', emoji: '\u2615',    test: i => i.cat === 'Hot' && /\bcoffee\b/i.test(i.name) }
+  // `normal`: the plain tea / coffee, selected first when the card is tapped
+  { key: 'tea',    name: 'Tea',    emoji: '\u{1F375}', test: i => i.cat === 'Hot' && /\btea\b/i.test(i.name),    normal: /^tea$/i },
+  { key: 'coffee', name: 'Coffee', emoji: '\u2615',    test: i => i.cat === 'Hot' && /\bcoffee\b/i.test(i.name), normal: /^filter coffee$/i }
 ];
 function menuGroupOf(item) { return item ? MENU_GROUPS.find(g => g.test(item)) || null : null; }
-function menuGroupMembers(group) { return menuItems.filter(group.test); }
+/** Types of a Tea / Coffee group: the normal one first, then the rest by price (low to high). */
+function menuGroupMembers(group) {
+  const isNormal = m => group.normal && group.normal.test(String(m.name).trim());
+  return menuItems.filter(group.test).sort((a, b) =>
+    (isNormal(b) - isNormal(a)) || (Number(a.price) - Number(b.price)) || String(a.name).localeCompare(String(b.name)));
+}
 
 function renderMenuGroupCard(card, idx) {
   const { group, members } = card;
