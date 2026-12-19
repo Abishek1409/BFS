@@ -600,9 +600,9 @@
         const g = document.getElementById(gid);
         g.querySelectorAll('.toggle-btn').forEach((b,i) => b.classList.toggle('selected', i === 0));
       });
-      // Brown Sugar (+Rs 5) is only for hot drinks
-      const isHot = specs.includes('sugar') && !specs.includes('ice');
-      document.querySelectorAll('#sugarGroup .toggle-btn.hot-only').forEach(b => { b.style.display = isHot ? '' : 'none'; });
+      // Brown Sugar (+Rs 5): hot drinks and milks (Badam Milk, Rose Milk), not milkshakes
+      const brownOk = specs.includes('sugar') && (!specs.includes('ice') || /\bmilk\b/i.test(item.name || ''));
+      document.querySelectorAll('#sugarGroup .toggle-btn.hot-only').forEach(b => { b.style.display = brownOk ? '' : 'none'; });
       // Keep the order type the customer already picked for this cart
       const lastType = line ? line.orderType : (cart.length ? cart[cart.length - 1].orderType : 'Dine In');
       document.querySelectorAll('#orderTypeGroup .toggle-btn')

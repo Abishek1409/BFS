@@ -1312,7 +1312,7 @@ function setModalItem(item) {
   document.getElementById('iceRow').style.display   = s.includes('ice')   ? '' : 'none';
   document.getElementById('sugarRow').style.display = s.includes('sugar') ? '' : 'none';
   document.getElementById('sizeRow').style.display  = s.includes('size')  ? '' : 'none';
-  showHotOnlySugar('sugarRow', isHotDrink(item));
+  showHotOnlySugar('sugarRow', allowsBrownSugar(item));
 
   // Tea / Coffee: pick the type (Ginger, Cardamom, Masala...) with its own price
   const variantRow = document.getElementById('variantRow');
@@ -1375,11 +1375,16 @@ function getToggleVal(rowId) {
   return sel ? sel.dataset.val : null;
 }
 
-// Brown Sugar: Rs 5 extra per cup, offered only on hot drinks (tea, coffee, Boost, Horlicks)
+// Brown Sugar: Rs 5 extra per glass, offered on hot drinks (tea, coffee, Boost, Horlicks)
+// and on milks (Badam Milk, Rose Milk). Milkshakes do not get it.
 const BROWN_SUGAR_EXTRA = 5;
 function isHotDrink(item) {
   const s = (item && item.specs) || [];
   return s.includes('sugar') && !s.includes('ice');
+}
+function allowsBrownSugar(item) {
+  const s = (item && item.specs) || [];
+  return isHotDrink(item) || (s.includes('sugar') && /\bmilk\b/i.test(String(item.name || '')));
 }
 function brownSugarExtra(sugar) {
   return sugar === 'Brown Sugar' ? BROWN_SUGAR_EXTRA : 0;
@@ -3342,7 +3347,7 @@ function verifyQrItemPrice(item, fallbackOrderType) {
   var large = item.size === 'Large' || /\blarge\b/i.test(String(item.spec || '') + ' ' + String(item.name || ''));
   var orderType = normalizeOrderType(item.orderType) || normalizeOrderType(fallbackOrderType) || 'Dine In';
   var extra = takeAwayExtraFor(menuItem, orderType);
-  var sugarExtra = item.sugar === 'Brown Sugar' && isHotDrink(menuItem) ? BROWN_SUGAR_EXTRA : 0;
+  var sugarExtra = item.sugar === 'Brown Sugar' && allowsBrownSugar(menuItem) ? BROWN_SUGAR_EXTRA : 0;
   var price = Number(menuItem.price) + (large ? 10 : 0) + sugarExtra + extra;
   return { price: price, qty: quantity, total: price * quantity, priceUnverified: false, emoji: menuItem.emoji, takeAwayExtra: extra };
 }
