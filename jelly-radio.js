@@ -111,6 +111,38 @@
       group._jrObserved = true;
       if (window.ResizeObserver) new ResizeObserver(settle).observe(group);
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(settle);
+      // Mouse wheel scrolls the category row sideways when it is wider than its box
+      group.addEventListener('wheel', function (e) {
+        if (group.scrollWidth <= group.clientWidth + 1) return;
+        if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+        group.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }, { passive: false });
+      // Click and drag with the mouse to scroll; touch screens already swipe natively
+      var drag = null, justDragged = false;
+      group.addEventListener('pointerdown', function (e) {
+        if (e.pointerType !== 'mouse' || e.button !== 0) return;
+        drag = { x: e.clientX, left: group.scrollLeft, moved: false };
+      });
+      window.addEventListener('pointermove', function (e) {
+        if (!drag) return;
+        var dx = e.clientX - drag.x;
+        if (!drag.moved && Math.abs(dx) < 6) return;
+        drag.moved = true;
+        group.classList.add('is-dragging');
+        group.scrollLeft = drag.left - dx;
+      });
+      window.addEventListener('pointerup', function () {
+        if (!drag) return;
+        justDragged = drag.moved;
+        drag = null;
+        group.classList.remove('is-dragging');
+        setTimeout(function () { justDragged = false; }, 0);
+      });
+      // A drag must not also pick the category under the pointer
+      group.addEventListener('click', function (e) {
+        if (justDragged) { e.stopPropagation(); e.preventDefault(); }
+      }, true);
       // Arrow keys, Home and End move the choice like a radio group
       group.addEventListener('keydown', function (e) {
         var chips = chipsOf(group), i = chips.indexOf(document.activeElement);

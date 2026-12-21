@@ -535,9 +535,17 @@ body[data-page="billing"] .cat-tabs.jelly-radio {
   gap: var(--jr-gap) !important;
   padding: var(--jr-pad-y, 6px) var(--jr-pad-x, 16px) !important;
   margin: 0 2px; border-bottom: 1px solid var(--pm-line) !important;
-  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  /* !important: luxe.css sets overflow: visible !important on .cat-tabs, which clipped the row with no way to scroll */
+  overflow-x: auto !important; overflow-y: hidden !important;
+  scrollbar-width: thin; scrollbar-color: var(--pm-brass) transparent;
+  scroll-behavior: smooth; overscroll-behavior-x: contain;
   user-select: none; -webkit-user-select: none;
 }
+/* Visible thin scrollbar so the categories can be scrolled sideways with the mouse */
+body[data-page="billing"] .cat-tabs.jelly-radio::-webkit-scrollbar { display: block; height: 6px; }
+body[data-page="billing"] .cat-tabs.jelly-radio::-webkit-scrollbar-track { background: transparent; }
+body[data-page="billing"] .cat-tabs.jelly-radio::-webkit-scrollbar-thumb { background: var(--pm-brass); border-radius: 999px; }
+body[data-page="billing"] .cat-tabs.jelly-radio.is-dragging { cursor: grabbing; scroll-behavior: auto; }
 body[data-page="billing"] .cat-tabs.jelly-radio .jelly-radio__chip {
   position: relative; flex: none; margin: 0 !important; padding: 0 !important;
   border: 0 !important; border-radius: var(--jr-radius) !important; background: none !important; box-shadow: none !important;
