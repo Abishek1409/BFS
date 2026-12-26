@@ -612,6 +612,7 @@
         setToggleVal('sugarGroup', line.sugar);
         setToggleVal('sizeGroup', line.size);
       }
+      updateSheetPrice();
 
       document.getElementById('itemSheetOverlay').classList.add('show');
     }
@@ -647,6 +648,7 @@
     function selectToggle(btn, groupId) {
       document.getElementById(groupId).querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('selected'));
       btn.classList.add('selected');
+      updateSheetPrice();
     }
 
     function getToggleVal(groupId) {
@@ -663,6 +665,22 @@
       document.getElementById('qtyNum').textContent = currentQty;
     }
 
+    // Price of one of the item as set up in the sheet (size, sugar, take away)
+    function sheetUnitPrice() {
+      const sizeExtra = getToggleVal('sizeGroup') === 'Large' ? 10 : 0;
+      const sugarExtra = getToggleVal('sugarGroup') === 'Brown Sugar' ? 5 : 0; // Rs 5 extra per cup
+      // Rs 5 extra per unit for every Take Away item (same rule as billing, in menu-data.js)
+      const orderType = getToggleVal('orderTypeGroup') || 'Dine In';
+      const takeAwayExtra = typeof window.BFS_takeAwayExtra === 'function' ? window.BFS_takeAwayExtra(currentItem, orderType) : 0;
+      return currentItem.price + sizeExtra + sugarExtra + takeAwayExtra;
+    }
+
+    function updateSheetPrice() {
+      if (!currentItem) return;
+      const extra = getToggleVal('orderTypeGroup') === 'Take Away' ? ' (Take Away +\u20B95)' : '';
+      document.getElementById('itemSheetPrice').textContent = '\u20B9' + sheetUnitPrice() + ' each' + extra;
+    }
+
     function addToCart() {
       if (!currentItem) return;
       const ice = getToggleVal('iceGroup');
@@ -670,11 +688,7 @@
       const size = getToggleVal('sizeGroup');
       const note = document.getElementById('itemNote').value.trim();
       const orderType = getToggleVal('orderTypeGroup') || 'Dine In';
-      const sizeExtra = (size === 'Large') ? 10 : 0;
-      // Rs 5 extra for Take Away fresh juices below Rs 70 (same rule as billing, in menu-data.js)
-      const takeAwayExtra = typeof window.BFS_takeAwayExtra === 'function' ? window.BFS_takeAwayExtra(currentItem, orderType) : 0;
-      const sugarExtra = (sugar === 'Brown Sugar') ? 5 : 0; // Brown Sugar: Rs 5 extra per cup
-      const unitPrice = currentItem.price + sizeExtra + sugarExtra + takeAwayExtra;
+      const unitPrice = sheetUnitPrice();
 
       const parts = [];
       if (ice) parts.push(ice);

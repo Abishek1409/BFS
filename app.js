@@ -1424,7 +1424,7 @@ function updateModalPrice() {
   if (totalEl) totalEl.innerHTML = '&#x20B9;' + (unit * qty);
 }
 
-// Rs 5 extra per glass for Take Away fresh juices priced below Rs 70 (rule lives in menu-data.js)
+// Rs 5 extra per unit for every Take Away item (rule lives in menu-data.js)
 function takeAwayExtraFor(menuItem, orderType) {
   return typeof window.BFS_takeAwayExtra === 'function' ? window.BFS_takeAwayExtra(menuItem, orderType) : 0;
 }
@@ -3337,10 +3337,15 @@ function handleOrderSyncError(error) {
  * price but are marked so the cashier checks them.
  */
 function verifyQrItemPrice(item, fallbackOrderType) {
-  var baseName = String(item.baseName || item.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
-  var menuItem = (typeof menuItems !== 'undefined' ? menuItems : []).find(function(m) {
-    return m && String(m.name).trim().toLowerCase() === baseName.toLowerCase();
-  });
+  // Full name first: some menu names end in brackets themselves, e.g. "Chicken Wings (4 pcs)"
+  var fullName = String(item.baseName || item.name || '').trim();
+  var shortName = fullName.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  var findByName = function(name) {
+    return (typeof menuItems !== 'undefined' ? menuItems : []).find(function(m) {
+      return m && String(m.name).trim().toLowerCase() === name.toLowerCase();
+    });
+  };
+  var menuItem = findByName(fullName) || findByName(shortName);
   var quantity = Math.min(99, Math.max(1, Math.floor(Number(item.qty)) || 1));
   if (!menuItem || !Number.isFinite(Number(menuItem.price))) {
     var sent = Math.max(0, Number(item.price) || 0);
