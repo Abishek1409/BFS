@@ -1135,6 +1135,11 @@ function startMenuStockSync() {
 /* Shares the whole menu (items, prices, images, availability) through Firebase `menu/items`,
    so every billing laptop and the QR site show the same items. Last save wins. */
 let menuSyncReady = false;
+// Added to the shared menu once by the signed-in shop computer; edit or remove them in the inventory after that
+const NEW_MENU_ITEMS = [
+  { name: 'Egg Wrap', price: 110, cat: 'Wraps', imgOf: 'Veg Wrap' }, // spl egg wrap becomes its type
+  { name: 'Spl Pomegranate Juice', price: 150, cat: 'special items', specs: ['ice', 'sugar'], imgOf: 'Pomegranate Juice' }
+];
 function uploadMenu() {
   if (!menuSyncReady) return;
   const items = {};
@@ -1158,6 +1163,7 @@ function startMenuSync() {
     if (!val) { uploadMenu(); return; } // first laptop to connect seeds the shared menu
     const res = Inventory.applyRemote(Object.values(val));
     if (res.kept) uploadMenu(); // items added on this laptop while offline
+    if (res.ok && Date.now() < Date.UTC(2027, 0, 10)) Inventory.addOnce('2026-12-27', NEW_MENU_ITEMS);
   }, e => console.warn('Could not load shared menu:', e));
 }
 

@@ -227,6 +227,23 @@
       return ok(item);
     }
 
+    /**
+     * Adds new menu items once per device, skipping names already on the menu, so an
+     * item removed later in the inventory is not brought back.
+     * An item with `imgOf` uses the photo and emoji of that existing item.
+     * @returns {number} how many were added
+     */
+    function addOnce(key, list) {
+      var flag = 'bfs_added_' + key;
+      if (store.getItem(flag)) return 0;
+      store.setItem(flag, '1');
+      return list.filter(function (f) {
+        var from = f.imgOf && state.items.filter(function (it) { return normName(it.name) === normName(f.imgOf); })[0];
+        return addItem({ name: f.name, price: f.price, cat: f.cat, specs: f.specs,
+          img: from ? from.img : '', emoji: from ? from.emoji : '' }).ok;
+      }).length;
+    }
+
     /** Req 6.4 */
     function setAvailable(id, available) {
       var item = find(id);
@@ -387,6 +404,7 @@
       setInStock: setInStock,
       isOutOfStock: isOutOfStock,
       applyRemote: applyRemote,
+      addOnce: addOnce,
       markUploaded: markUploaded,
       removeItem: removeItem,
       getCategories: getCategories,
