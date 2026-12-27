@@ -334,6 +334,10 @@
         </div>
         <button class="sheet-close" onclick="closeItemSheet()">&#x2715;</button>
       </div>
+      <div class="form-row" id="typeRow" style="display:none">
+        <label>Choose type</label>
+        <div class="toggle-group" id="typeGroup"></div>
+      </div>
       <div class="form-row" id="orderTypeRow">
         <label>&#x1F37D;&#xFE0F; Dine In or Take Away</label>
         <div class="toggle-group" id="orderTypeGroup">
@@ -543,14 +547,19 @@
       Object.keys(grouped).forEach(catName => {
         html += `<div class="category-header">${escapeHtml(catName)}</div>`;
         html += `<div class="menu-grid">`;
-        grouped[catName].forEach(item => {
+        grouped[catName].forEach(orig => {
+          // A Spl item shares the card of its original; the type is picked in the sheet
+          const types = window.BFS_splTypes(orig, grouped[catName]);
+          if (types && types[0].id !== orig.id) return;
+          const item = (types && types.find(t => !isOut(t))) || orig;
           const out = isOut(item);
+          const top = types ? Math.max(...types.map(t => t.price)) : orig.price;
           html += `
             <div class="menu-card${out ? ' out-of-stock' : ''}" ${out ? 'aria-disabled="true"' : `onclick="openItemSheet(${item.id}, this.dataset.cat)"`} data-cat="${escapeHtml(catName)}">
               ${out ? '<div class="out-of-stock-label">Out of stock</div>' : ''}
-              ${item.img ? `<img class="item-photo${item.img.includes('/icons/') ? ' is-icon' : ''}" src="${escapeHtml(item.img)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}
-              <div class="item-name">${escapeHtml(item.name)}</div>
-              <div class="item-price">&#x20B9;${item.price}</div>
+              ${orig.img ? `<img class="item-photo${orig.img.includes('/icons/') ? ' is-icon' : ''}" src="${escapeHtml(orig.img)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}
+              <div class="item-name">${escapeHtml(orig.name)}</div>
+              <div class="item-price">&#x20B9;${top > orig.price ? orig.price + '\u2013' + top : orig.price}</div>
             </div>`;
         });
         html += `</div>`;
@@ -612,9 +621,30 @@
         setToggleVal('sugarGroup', line.sugar);
         setToggleVal('sizeGroup', line.size);
       }
+      renderTypes(catName);
       updateSheetPrice();
 
       document.getElementById('itemSheetOverlay').classList.add('show');
+    }
+
+    // Normal / Spl buttons with their own prices, for items that have a Spl type
+    function renderTypes(catName) {
+      const c = menuData.categories.find(x => x.name === catName);
+      const types = window.BFS_splTypes(currentItem, c ? c.items : []);
+      document.getElementById('typeRow').style.display = types ? '' : 'none';
+      document.getElementById('typeGroup').innerHTML = (types || []).map(t =>
+        `<button class="toggle-btn${t.id === currentItem.id ? ' selected' : ''}" data-cat="${escapeHtml(catName)}" ${isOut(t) ? 'disabled title="Out of stock"' : `onclick="selectType(${t.id}, this.dataset.cat)"`}>${window.BFS_isSpl(t) ? 'Spl' : 'Normal'} &#x20B9;${t.price}</button>`
+      ).join('');
+    }
+
+    function selectType(id, catName) {
+      const c = menuData.categories.find(x => x.name === catName);
+      const item = c && c.items.find(x => x.id === id);
+      if (!item || isOut(item)) return;
+      currentItem = item;
+      document.getElementById('itemSheetTitle').textContent = item.name;
+      renderTypes(catName);
+      updateSheetPrice();
     }
 
     function closeItemSheet() {

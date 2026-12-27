@@ -1173,7 +1173,8 @@ function renderMenuGrid(cat) {
     document.getElementById('menuGrid').innerHTML = `<div class="menu-empty">${q ? `No items match "${escMenu(q)}"` : 'No items in this category yet.'}</div>`;
     return;
   }
-  // All hot teas share one "Tea" card and all hot coffees one "Coffee" card; the type is picked in the popup
+  // All hot teas share one "Tea" card, all hot coffees one "Coffee" card, and a Spl item
+  // shares the card of its original; the type is picked in the popup
   const cards = [];
   const groupSeen = {};
   items.forEach(item => {
@@ -1211,9 +1212,16 @@ const MENU_GROUPS = [
   { key: 'tea',    name: 'Tea',    emoji: '\u{1F375}', test: i => i.cat === 'Hot' && /\btea\b/i.test(i.name),    normal: /^tea$/i },
   { key: 'coffee', name: 'Coffee', emoji: '\u2615',    test: i => i.cat === 'Hot' && /\bcoffee\b/i.test(i.name), normal: /^filter coffee$/i }
 ];
-function menuGroupOf(item) { return item ? MENU_GROUPS.find(g => g.test(item)) || null : null; }
+function menuGroupOf(item) { return item ? MENU_GROUPS.find(g => g.test(item)) || splGroupOf(item) : null; }
+/** Original + Spl as one group, e.g. Paneer Wrap with its Spl type (rule lives in menu-data.js). */
+function splGroupOf(item) {
+  const types = typeof window.BFS_splTypes === 'function' ? window.BFS_splTypes(item, menuItems) : null;
+  if (!types) return null;
+  return { key: 'spl-' + types[0].id, name: types[0].name, emoji: types[0].emoji, members: types };
+}
 /** Types of a Tea / Coffee group: the normal one first, then the rest by price (low to high). */
 function menuGroupMembers(group) {
+  if (group.members) return group.members; // original first, then Spl
   const isNormal = m => group.normal && group.normal.test(String(m.name).trim());
   return menuItems.filter(group.test).sort((a, b) =>
     (isNormal(b) - isNormal(a)) || (Number(a.price) - Number(b.price)) || String(a.name).localeCompare(String(b.name)));
@@ -1303,8 +1311,9 @@ function setModalItem(item) {
   document.getElementById('modalItemName').textContent = item.name;
   const photoEl = document.getElementById('modalPhoto');
   if (photoEl) {
-    photoEl.innerHTML = item.img
-      ? `<img src="${escMenu(item.img)}" alt="" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'sheet-emoji',textContent:this.dataset.emoji}))" data-emoji="${escMenu(item.emoji || '')}">`
+    const img = menuItemPhoto(item);
+    photoEl.innerHTML = img
+      ? `<img src="${escMenu(img)}" alt="" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'sheet-emoji',textContent:this.dataset.emoji}))" data-emoji="${escMenu(item.emoji || '')}">`
       : `<span class="sheet-emoji">${escMenu(item.emoji || '')}</span>`;
   }
 
@@ -1314,18 +1323,19 @@ function setModalItem(item) {
   document.getElementById('sizeRow').style.display  = s.includes('size')  ? '' : 'none';
   showHotOnlySugar('sugarRow', allowsBrownSugar(item));
 
-  // Tea / Coffee: pick the type (Ginger, Cardamom, Masala...) with its own price
+  // Tea / Coffee / Spl: pick the type (Ginger, Masala, Spl...) with its own price
   const variantRow = document.getElementById('variantRow');
   if (variantRow) {
     const group = menuGroupOf(item);
     const members = group ? menuGroupMembers(group) : [];
     variantRow.style.display = members.length > 1 ? '' : 'none';
     if (members.length > 1) {
-      document.getElementById('variantLabel').textContent = 'Choose ' + group.name.toLowerCase();
+      document.getElementById('variantLabel').textContent = group.members ? 'Choose type' : 'Choose ' + group.name.toLowerCase();
       document.getElementById('variantGroup').innerHTML = members.map(m => {
         const out = isMenuItemOutOfStock(m);
-        const thumb = m.img
-          ? `<img class="variant-thumb" src="${escMenu(m.img)}" alt="" loading="lazy" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'variant-thumb variant-emoji',textContent:this.dataset.emoji}))" data-emoji="${escMenu(m.emoji || '')}">`
+        const img = menuItemPhoto(m);
+        const thumb = img
+          ? `<img class="variant-thumb" src="${escMenu(img)}" alt="" loading="lazy" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'variant-thumb variant-emoji',textContent:this.dataset.emoji}))" data-emoji="${escMenu(m.emoji || '')}">`
           : `<span class="variant-thumb variant-emoji">${escMenu(m.emoji || '')}</span>`;
         return `<button type="button" class="variant-btn${m.id === item.id ? ' selected' : ''}" aria-pressed="${m.id === item.id}"${out ? ' disabled title="Out of stock"' : ''} onclick="selectVariant(${m.id})">` +
           thumb + `<span class="variant-name">${escMenu(m.name)}</span><span class="variant-price">&#x20B9;${escMenu(m.price)}</span>` +
@@ -1334,6 +1344,13 @@ function setModalItem(item) {
     }
   }
   updateModalPrice();
+}
+
+/** Photo of an item; a Spl item without its own photo uses the photo of its original. */
+function menuItemPhoto(item) {
+  if (item.img) return item.img;
+  const group = splGroupOf(item);
+  return group ? group.members[0].img || '' : '';
 }
 
 function selectVariant(id) {

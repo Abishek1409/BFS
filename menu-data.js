@@ -167,6 +167,32 @@
     return isFinite(Number(menuItem.price)) ? TAKEAWAY_EXTRA : 0;
   }
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = { MENU: MENU, CAT_ICONS: CAT_ICONS, sortMenu: sortMenu, takeAwayExtra: takeAwayExtra };
-  if (root) { root.BFS_MENU = MENU; root.BFS_CAT_ICONS = CAT_ICONS; root.BFS_sortMenu = sortMenu; root.BFS_takeAwayExtra = takeAwayExtra; }
+  /**
+   * Spl items are a type of their original: "spl veg sandwich" belongs to
+   * "Grilled Veg Sandwich". Matched by name inside the same category, so a Spl item
+   * added later in the inventory joins its original by itself.
+   * Returns [original, spl, ...] for either of them, or null when there is no pair.
+   */
+  var SPL = /^\s*(spl|special)\b\.?\s*/i;
+  function isSpl(item) { return !!item && SPL.test(String(item.name)); }
+  function plainName(name, dropGrilled) {
+    var n = String(name).replace(SPL, '').toLowerCase();
+    if (dropGrilled) n = n.replace(/\bgrilled\b/g, ' ');
+    return n.replace(/\s+/g, ' ').trim();
+  }
+  function splTypes(item, items) {
+    if (!item) return null;
+    var same = (items || []).filter(function (m) { return m && m.cat === item.cat; });
+    var key = plainName(item.name, true);
+    var spls = same.filter(function (m) { return isSpl(m) && plainName(m.name, true) === key; });
+    if (!spls.length) return null;
+    var originals = same.filter(function (m) { return !isSpl(m) && plainName(m.name, true) === key; });
+    var exact = plainName(spls[0].name, false);
+    var original = originals.filter(function (m) { return plainName(m.name, false) === exact; })[0] || originals[0];
+    if (!original || (!isSpl(item) && item.id !== original.id)) return null;
+    return [original].concat(spls);
+  }
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = { MENU: MENU, CAT_ICONS: CAT_ICONS, sortMenu: sortMenu, takeAwayExtra: takeAwayExtra, isSpl: isSpl, splTypes: splTypes };
+  if (root) { root.BFS_MENU = MENU; root.BFS_CAT_ICONS = CAT_ICONS; root.BFS_sortMenu = sortMenu; root.BFS_takeAwayExtra = takeAwayExtra; root.BFS_isSpl = isSpl; root.BFS_splTypes = splTypes; }
 })(typeof window !== 'undefined' ? window : null);
