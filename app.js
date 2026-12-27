@@ -3617,6 +3617,9 @@ async function applyBilledOrderAmendmentOnce(orderId, amendmentId, amendment, or
     var billData = {
       billNo: record.billNo,
       customerName: record.customerName || '',
+      // The queue row knows the table; once paid, the saved "Table 3" customer name does
+      table: queueOrderTable(orderQueue.find(function(o) { return o.serverId === orderId; }) || { customer: record.customerName }),
+      addOn: true,
       items: record.items,
       subtotal: record.amount,
       grandTotal: record.amount,
@@ -3633,6 +3636,7 @@ async function applyBilledOrderAmendmentOnce(orderId, amendmentId, amendment, or
     if (shouldPrintKitchen &&
         printerStatus.printer2.configured && !amendmentState.kitchenPrintedAt) {
       await printToUnifiedPrinter('printer2', generateKitchenTicket(Object.assign({}, billData, {
+        billNo: record.billNo + ' ADD-ON',
         items: additions,
         subtotal: additions.reduce(function(sum, item) { return sum + item.total; }, 0),
         grandTotal: additions.reduce(function(sum, item) { return sum + item.total; }, 0)
@@ -4174,6 +4178,8 @@ async function addItemsToOrder(mode) {
       await printToUnifiedPrinter('printer1', generateCustomerReceipt({
         billNo: order.billNo,
         customerName: customerLabel,
+        table: queueOrderTable(order),
+        addOn: true,
         items: fullItems,
         subtotal: fullTotal,
         grandTotal: fullTotal,
@@ -4203,6 +4209,8 @@ async function addItemsToOrder(mode) {
       await printToUnifiedPrinter('printer2', generateKitchenTicket({
         billNo: order.billNo + ' ADD-ON',
         customerName: customerLabel,
+        table: queueOrderTable(order),
+        addOn: true,
         items: additions,
         subtotal: addTotal,
         grandTotal: addTotal,

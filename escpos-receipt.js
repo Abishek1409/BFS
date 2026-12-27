@@ -20,6 +20,8 @@ const CMD = {
   FONT_TALL: [GS, 0x21, 0x01],          // Double height, normal width (medium)
   FONT_XLARGE: [GS, 0x21, 0x22],        // Triple width and height
   FONT_NORMAL: [GS, 0x21, 0x00],        // Normal font
+  REVERSE_ON: [GS, 0x42, 0x01],         // White text on black
+  REVERSE_OFF: [GS, 0x42, 0x00],
   FONT_A: [ESC, 0x4D, 0x00],            // Standard 12x24 font (48 columns on 80mm)
   LINE_FEED: [0x0A],                    // Line feed
   CUT_PAPER: [GS, 0x56, 0x00]           // Cut paper
@@ -272,6 +274,21 @@ function buildBillNumber(billNo) {
   ];
 }
 
+/**
+ * Add-on prints (billData.addOn): the table in 3x white-on-black, right above the bill number,
+ * so the staff see at once which table the added items are for. No bytes without a table.
+ */
+function buildAddOnTable(billData) {
+  const table = billData.addOn && billData.table != null ? String(billData.table).trim() : '';
+  if (!table) return [];
+  return [
+    ...CMD.ALIGN_CENTER, ...CMD.BOLD_ON, ...CMD.FONT_XLARGE, ...CMD.REVERSE_ON,
+    ...encodeText(` TABLE ${table} `.substring(0, 16)),
+    ...CMD.REVERSE_OFF, ...CMD.LINE_FEED,
+    ...resetEmphasis()
+  ];
+}
+
 const DINE_IN = 'Dine In';
 const TAKE_AWAY = 'Take Away';
 
@@ -293,7 +310,7 @@ function buildTableAndCustomerLines(billData) {
   const table = billData.table != null ? String(billData.table).trim() : '';
   const customer = billData.customerName ? String(billData.customerName).trim() : '';
   const out = [];
-  if (table) {
+  if (table && !billData.addOn) { // an add-on print already has it at the top
     out.push(...CMD.BOLD_ON, ...CMD.FONT_LARGE, ...encodeText(`TABLE ${table}`.substring(0, 24)),
       ...CMD.LINE_FEED, ...resetEmphasis());
   }
@@ -408,6 +425,7 @@ function generateKitchenTicket(billData) {
   addBytes(CMD.INIT, CMD.FONT_A, KITCHEN_LEFT_MARGIN_0, KITCHEN_PRINT_WIDTH_576);
   
   // === HEADER (no shop title on the kitchen ticket) ===
+  addBytes(buildAddOnTable(billData));
   addBytes(buildBillNumber(billData.billNo));
   addBytes(buildOrderTypeLine(billData));
   addBytes(CMD.ALIGN_LEFT);
@@ -535,6 +553,7 @@ function generateCustomerReceipt(billData) {
   addLF();
   
   // === BILL METADATA ===
+  addBytes(buildAddOnTable(billData));
   addBytes(buildBillNumber(billData.billNo));
   addBytes(buildOrderTypeLine(billData));
   addBytes(CMD.ALIGN_LEFT);
