@@ -1443,3 +1443,13 @@
     .hist-pay-cash { color: #8fd694; }
     .hist-pay-gpay { color: #7dd3fc; }
     .hist-pay-none { color: var(--muted); font-weight: 500; }
+
+/* Dine in / Take away label on the orders queue and history */
+.ot-tag { display: inline-block; flex: none; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(240, 232, 216, .28); color: #f0e8d8; font-size: .74rem; font-weight: 600; line-height: 1.35; white-space: nowrap; }
+.ot-away { background: #d9ad55; border-color: #d9ad55; color: #1c140a; }
+.ot-mixed { border-color: #d9ad55; color: #e6c47c; }
+.ot-item { color: #e6c47c; font-size: .92em; font-weight: 600; white-space: nowrap; }
+body[data-page="history"] .hist-table th, body[data-page="history"] .hist-table td { padding-left: 9px; padding-right: 9px; }
+body[data-page="history"] .hist-table td:nth-child(3) { white-space: nowrap; font-size: .85rem; }
+body[data-page="history"] .hist-table .ot-tag { margin-bottom: 4px; }
+body[data-page="history"] .hist-actions { flex-direction: column; }

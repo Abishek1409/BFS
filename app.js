@@ -2174,6 +2174,27 @@ function loadHistory() {
   });
 }
 
+/**
+ * How a whole order is served, from its items: 'Dine In', 'Take Away', 'Mixed' when it
+ * has both, or '' for old bills saved before the order type was recorded.
+ */
+function orderTypeOf(items) {
+  const types = new Set((items || []).map(it => normalizeOrderType(it.orderType)).filter(Boolean));
+  return types.size > 1 ? 'Mixed' : [...types][0] || '';
+}
+/** Dine in / Take away label for the orders queue and history. */
+function orderTypeTag(items) {
+  const type = orderTypeOf(items);
+  if (!type) return '';
+  if (type === 'Mixed') return '<span class="ot-tag ot-mixed">Dine in + Take away</span>';
+  return type === 'Take Away' ? '<span class="ot-tag ot-away">Take away</span>' : '<span class="ot-tag ot-dine">Dine in</span>';
+}
+/** In a mixed order, marks which items are the parcel ones. */
+function itemTypeNote(it, items) {
+  return orderTypeOf(items) === 'Mixed' && normalizeOrderType(it.orderType) === 'Take Away'
+    ? ' <span class="ot-item">Take away</span>' : '';
+}
+
 function renderHistoryTable(records) {
   const tbody = document.getElementById('histTableBody');
   const summary = document.getElementById('histSummary');
@@ -2197,10 +2218,12 @@ function renderHistoryTable(records) {
   tbody.innerHTML = records.map(function(r, i) {
     const itemList = (r.items && r.items.length)
       ? r.items.map(function(it) {
-          return escMenu(it.emoji) + ' ' + escMenu(it.name) + ' x' + escMenu(it.qty) + (it.spec && it.spec !== 'Standard' ? ' (' + escMenu(it.spec) + ')' : '');
+          return escMenu(it.emoji) + ' ' + escMenu(it.name) + ' x' + escMenu(it.qty) + (it.spec && it.spec !== 'Standard' ? ' (' + escMenu(it.spec) + ')' : '') + itemTypeNote(it, r.items);
         }).join('<br>')
       : '<span style="color:#737373">—</span>';
     
+    const typeTag = orderTypeTag(r.items); // Dine in / Take away, above the items
+
     // Print method indicator with icon
     const printMethod = r.printMethod || 'browser';
     let methodIcon = '';
@@ -2266,7 +2289,7 @@ function renderHistoryTable(records) {
       '<td>' + methodCell + '</td>' +
       '<td>' + formatCell + '</td>' +
       '<td>' + payCell + '</td>' +
-      '<td style="font-size:.78rem;line-height:1.6">' + itemList + '</td>' +
+      '<td style="font-size:.78rem;line-height:1.6">' + (typeTag ? typeTag + '<br>' : '') + itemList + '</td>' +
       '<td class="hist-amount">₹' + Number(r.amount).toFixed(2) + '</td>' +
       '<td><div class="hist-actions">' +
       '<button type="button" class="hist-print-btn" data-history-index="' + i + '" data-printer-id="printer1">Bill · P1</button>' +
@@ -2385,7 +2408,7 @@ function downloadHistory() {
     const total = records.reduce(function(s,r){ return s + r.amount; }, 0);
     const rows = records.map(function(r, i) {
       const itemList = (r.items && r.items.length)
-        ? r.items.map(function(it){ return it.emoji + ' ' + it.name + ' x' + it.qty + (it.spec && it.spec !== 'Standard' ? ' (' + it.spec + ')' : ''); }).join('<br>')
+        ? r.items.map(function(it){ return it.emoji + ' ' + it.name + ' x' + it.qty + (it.spec && it.spec !== 'Standard' ? ' (' + it.spec + ')' : '') + itemTypeNote(it, r.items); }).join('<br>')
         : '—';
       
       // Print method for export
@@ -2412,6 +2435,7 @@ function downloadHistory() {
         '<td>' + r.time + '</td>' +
         '<td style="font-size:.8rem">' + methodText + '</td>' +
         '<td style="font-size:.8rem">' + formatText + '</td>' +
+        '<td style="font-size:.8rem">' + (orderTypeTag(r.items) || '—') + '</td>' +
         '<td style="font-size:.8rem;line-height:1.7">' + itemList + '</td>' +
         '<td style="color:#b45309;font-weight:700;">&#x20B9;' + Number(r.amount).toFixed(2) + '</td>' +
         '</tr>';
@@ -2427,13 +2451,14 @@ function downloadHistory() {
         'th{background:#222;color:#a3a3a3;padding:10px 14px;text-align:left;border-bottom:1px solid #404040}' +
         'td{padding:10px 14px;border-bottom:1px solid #262626;vertical-align:top}' +
         'tr:nth-child(even) td{background:#1a1a1a}' +
+        '.ot-item{color:#e0b34c;font-weight:600}' +
         '.summary{margin-top:16px;font-size:.9rem;color:#a3a3a3}' +
         '.summary strong{color:#f5f5f5}' +
       '</style></head><body>' +
       '<h2>&#x1F4DC; Bill History — Best Fruits Stall</h2>' +
       '<div class="meta">' + label + ' &nbsp;|&nbsp; Generated: ' + new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + '</div>' +
-      '<table><thead><tr><th>#</th><th>Bill No.</th><th>Date</th><th>Time</th><th>Method</th><th>Format</th><th>Items</th><th>Amount</th></tr></thead>' +
-      '<tbody>' + (rows || '<tr><td colspan="8" style="text-align:center;color:#a3a3a3;padding:32px">No records found.</td></tr>') + '</tbody></table>' +
+      '<table><thead><tr><th>#</th><th>Bill No.</th><th>Date</th><th>Time</th><th>Method</th><th>Format</th><th>Order type</th><th>Items</th><th>Amount</th></tr></thead>' +
+      '<tbody>' + (rows || '<tr><td colspan="9" style="text-align:center;color:#a3a3a3;padding:32px">No records found.</td></tr>') + '</tbody></table>' +
       '<div class="summary">' + records.length + ' bill' + (records.length !== 1 ? 's' : '') +
         ' &nbsp;·&nbsp; Total: <strong>&#x20B9;' + total.toFixed(2) + '</strong></div>' +
       '</body></html>';
@@ -3762,7 +3787,8 @@ function renderQueue() {
   list.innerHTML = orderQueue.map(function(o) {
     var itemsSummary = (o.items || []).map(function(it) {
       return escapeQueueText((it.emoji ? it.emoji + ' ' : '') + it.name) + ' <b>\u00D7' + escapeQueueText(it.qty) + '</b>' +
-        (it.priceUnverified ? ' <span class="oq-warn" title="Not on the menu: check this price">\u26A0 check price</span>' : '');
+        (it.priceUnverified ? ' <span class="oq-warn" title="Not on the menu: check this price">\u26A0 check price</span>' : '') +
+        itemTypeNote(it, o.items);
     }).join('<span class="oq-sep">\u00B7</span>');
 
     var isQr = o.source === 'qr';
@@ -3794,6 +3820,7 @@ function renderQueue() {
     return '<div class="oq-row' + (adding ? ' is-adding' : '') + '" id="oqcard-' + o.id + '">' +
       '<div class="oq-row-head">' +
         '<span class="oq-row-bill">' + title + '</span>' +
+        orderTypeTag(o.items) +
         '<span class="oq-row-meta" title="' + escapeQueueText(fullTimes) + '">' + meta.join(' \u00B7 ') + '</span>' +
         '<span class="oq-row-amount">\u20B9' + Number(o.amount).toFixed(2) + '</span>' +
       '</div>' +
