@@ -290,10 +290,23 @@
   }
 
   /**
+   * Marks a bill as deleted (for example, the same order was entered twice).
+   * The record is kept so Bill History can show it, but it no longer counts as a sale.
+   */
+  function markBillDeleted(recordId) {
+    return _updateRecord(recordId, function(record) {
+      record.deleted = true;
+      record.deletedAt = _formatDate(new Date()) + ' ' + _formatTime(new Date());
+    });
+  }
+
+  /**
    * Returns all bill records sorted newest-first (by date then time, descending).
+   * Deleted bills are left out unless includeDeleted is true, so they never count in totals.
+   * @param {boolean} [includeDeleted]
    * @returns {Promise<BillRecord[]>}
    */
-  function getAllBillRecords() {
+  function getAllBillRecords(includeDeleted) {
     return _getDB().then(function (db) {
       return new Promise(function (resolve, reject) {
         var tx = db.transaction(STORE_NAME, 'readonly');
@@ -301,7 +314,7 @@
         var req = store.getAll();
 
         req.onsuccess = function (event) {
-          var records = event.target.result;
+          var records = event.target.result.filter(function(r) { return includeDeleted === true || !r.deleted; });
           records.sort(function (a, b) {
             var keyA = _dateKey(a.date) * 10000 + parseInt(a.time.replace(':', ''), 10);
             var keyB = _dateKey(b.date) * 10000 + parseInt(b.time.replace(':', ''), 10);
@@ -338,9 +351,10 @@
    * Both dates must be in "DD-MM-YYYY" format.
    * @param {string} startDate
    * @param {string} endDate
+   * @param {boolean} [includeDeleted]
    * @returns {Promise<BillRecord[]>}
    */
-  function getBillRecordsByDateRange(startDate, endDate) {
+  function getBillRecordsByDateRange(startDate, endDate, includeDeleted) {
     if (!_isValidDateStr(startDate) || !_isValidDateStr(endDate)) {
       return Promise.reject(new Error('Invalid date format, expected DD-MM-YYYY'));
     }
@@ -348,7 +362,7 @@
     var startKey = _dateKey(startDate);
     var endKey = _dateKey(endDate);
 
-    return getAllBillRecords().then(function (records) {
+    return getAllBillRecords(includeDeleted).then(function (records) {
       return records.filter(function (r) {
         var key = _dateKey(r.date);
         return key >= startKey && key <= endKey;
@@ -414,6 +428,7 @@
     appendBillItems: appendBillItems,
     setPayMethod: setPayMethod,
     replaceBillItems: replaceBillItems,
+    markBillDeleted: markBillDeleted,
     getAllBillRecords: getAllBillRecords,
     getBillRecordsByDateRange: getBillRecordsByDateRange,
     downloadBillHistory: downloadBillHistory,

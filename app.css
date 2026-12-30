@@ -1304,6 +1304,23 @@
     .oq-btn-add { background: transparent; border-style: dashed; }
     .oq-btn-add.active { background: linear-gradient(180deg, #f3d98b, #c99a3b); color: #140e08; border: 1px solid transparent; }
     .oq-btn-wide { padding: 0 16px; }
+    /* Delete an order entered twice: quiet until pointed at, away from Cash / GPay */
+    .oq-del {
+      flex: none; align-self: center; width: 32px; height: 32px; margin: -6px -4px -6px 0; padding: 0; border-radius: 8px;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      transition: background .15s, color .15s, border-color .15s;
+    }
+    .oq-del:hover, .oq-del:focus-visible { color: #ff8f80; border-color: rgba(255, 143, 128, .5); background: rgba(255, 143, 128, .1); }
+    .oq-del:focus-visible { outline: 2px solid #ff8f80; outline-offset: 2px; }
+    @media (pointer: coarse) { .oq-del { width: 40px; height: 40px; } }
+    /* Phones: the time and table go on their own line with the delete button */
+    @media (max-width: 600px) {
+      .oq-row-head { flex-wrap: wrap; }
+      .oq-row-meta { order: 1; flex: 1 1 calc(100% - 60px); }
+      .oq-del { order: 2; }
+      .oq-row-head .oq-row-amount { margin-left: auto !important; }
+    }
 
     /* "Adding to Bill #x" banner in the bill panel */
     .addon-banner {
@@ -1354,7 +1371,7 @@
     @media (max-width: 900px) {
       body[data-page="billing"] { height: auto; overflow: auto; }
       body[data-page="billing"] .app-ui { height: auto; min-height: 100vh; }
-      body[data-page="billing"] .workspace { grid-template-columns: 1fr; }
+      body[data-page="billing"] .workspace { grid-template-columns: minmax(0, 1fr); }
       body[data-page="billing"] .menu-grid { max-height: 60vh; }
       body[data-page="billing"] .right-col { overflow: visible; }
     }
@@ -1443,6 +1460,11 @@
     .hist-pay-cash { color: #8fd694; }
     .hist-pay-gpay { color: #7dd3fc; }
     .hist-pay-none { color: var(--muted); font-weight: 500; }
+    .hist-deleted td { opacity: .6; }
+    .hist-deleted td:last-child { opacity: 1; }
+    .hist-deleted .hist-amount { text-decoration: line-through; }
+    .hist-deleted-tag { color: #ff8f80; font-weight: 700; font-size: .8rem; }
+    .hist-deleted-time { color: var(--muted); font-size: .72rem; white-space: nowrap; }
 
 /* Dine in / Take away label on the orders queue and history */
 .ot-tag { display: inline-block; flex: none; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(240, 232, 216, .28); color: #f0e8d8; font-size: .74rem; font-weight: 600; line-height: 1.35; white-space: nowrap; }

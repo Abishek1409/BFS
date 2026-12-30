@@ -2149,15 +2149,15 @@ function loadHistory() {
 
   if (mode === 'day') {
     const val = document.getElementById('histDateInput').value; // YYYY-MM-DD
-    if (!val) { promise = window.BillHistory.getAllBillRecords(); }
+    if (!val) { promise = window.BillHistory.getAllBillRecords(true); }
     else {
       const [y,m,d] = val.split('-');
       const dStr = d + '-' + m + '-' + y;
-      promise = window.BillHistory.getBillRecordsByDateRange(dStr, dStr);
+      promise = window.BillHistory.getBillRecordsByDateRange(dStr, dStr, true);
     }
   } else if (mode === 'month') {
     const val = document.getElementById('histMonthInput').value; // YYYY-MM
-    if (!val) { promise = window.BillHistory.getAllBillRecords(); }
+    if (!val) { promise = window.BillHistory.getAllBillRecords(true); }
     else {
       const [y,m] = val.split('-');
       promise = window.BillHistory.downloadBillHistory ? // reuse range logic
@@ -2166,12 +2166,12 @@ function loadHistory() {
           const first = '01-' + m + '-' + y;
           const last  = new Date(yyyy, mm, 0);
           const lastStr = String(last.getDate()).padStart(2,'0') + '-' + m + '-' + y;
-          return window.BillHistory.getBillRecordsByDateRange(first, lastStr);
+          return window.BillHistory.getBillRecordsByDateRange(first, lastStr, true);
         })()
-        : window.BillHistory.getAllBillRecords();
+        : window.BillHistory.getAllBillRecords(true);
     }
   } else {
-    promise = window.BillHistory.getAllBillRecords();
+    promise = window.BillHistory.getAllBillRecords(true);
   }
 
   promise.then(renderHistoryTable).catch(function(e) {
@@ -2211,15 +2211,19 @@ function renderHistoryTable(records) {
     return;
   }
 
-  const total = records.reduce(function(s, r) { return s + r.amount; }, 0);
+  // Deleted bills stay listed but are not sales
+  const sales = records.filter(function(r) { return !r.deleted; });
+  const deletedCount = records.length - sales.length;
+  const total = sales.reduce(function(s, r) { return s + r.amount; }, 0);
   const paidBy = function(m) {
-    return records.filter(function(r) { return r.payMethod === m; })
+    return sales.filter(function(r) { return r.payMethod === m; })
       .reduce(function(s, r) { return s + Number(r.amount); }, 0);
   };
-  summary.textContent = records.length + ' bill' + (records.length > 1 ? 's' : '') +
+  summary.textContent = sales.length + ' bill' + (sales.length === 1 ? '' : 's') +
     '  ·  Total: ₹' + total.toFixed(2) +
     '  ·  Cash: ₹' + paidBy('cash').toFixed(2) +
-    '  ·  GPay: ₹' + paidBy('gpay').toFixed(2);
+    '  ·  GPay: ₹' + paidBy('gpay').toFixed(2) +
+    (deletedCount ? '  ·  ' + deletedCount + ' deleted (not counted)' : '');
 
   tbody.innerHTML = records.map(function(r, i) {
     const itemList = (r.items && r.items.length)
@@ -2287,7 +2291,7 @@ function renderHistoryTable(records) {
         ? '<span class="hist-pay hist-pay-cash">💵 Cash</span>'
         : '<span class="hist-pay hist-pay-none" title="Not paid yet, or paid before payment was recorded">—</span>';
 
-    return '<tr>' +
+    return '<tr' + (r.deleted ? ' class="hist-deleted"' : '') + '>' +
       '<td>' + (i + 1) + '</td>' +
       '<td><strong>#' + escMenu(r.billNo) + '</strong></td>' +
       '<td>' + escMenu(r.date) + '</td>' +
@@ -2297,10 +2301,12 @@ function renderHistoryTable(records) {
       '<td>' + payCell + '</td>' +
       '<td style="font-size:.78rem;line-height:1.6">' + (typeTag ? typeTag + '<br>' : '') + itemList + '</td>' +
       '<td class="hist-amount">₹' + Number(r.amount).toFixed(2) + '</td>' +
-      '<td><div class="hist-actions">' +
+      '<td>' + (r.deleted
+        ? '<span class="hist-deleted-tag">Deleted</span><br><span class="hist-deleted-time">' + escMenu(r.deletedAt || '') + '</span>'
+        : '<div class="hist-actions">' +
       '<button type="button" class="hist-print-btn" data-history-index="' + i + '" data-printer-id="printer1">Bill · P1</button>' +
       '<button type="button" class="hist-print-btn hist-print-kitchen-btn" data-history-index="' + i + '" data-printer-id="printer2">Kitchen · P2</button>' +
-      '</div></td>' +
+      '</div>') + '</td>' +
       '</tr>';
   }).join('');
 
@@ -3214,6 +3220,9 @@ function connectOrderServer() {
   ordersRef.on('child_changed', function(snapshot) {
     updateQrOrder(snapshot.key, snapshot.val());
   }, handleOrderSyncError);
+  ordersRef.on('child_removed', function(snapshot) {
+    dropOrderDeletedElsewhere(snapshot.key);
+  }, handleOrderSyncError);
   if (orderAmendmentsRef) {
     orderAmendmentsRef.on('child_added', function(snapshot) {
       var orderId = snapshot.key;
@@ -3780,6 +3789,8 @@ function formatQueueTime(timestamp) {
   return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' }) + ', ' + time;
 }
 
+var OQ_DELETE_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+
 function renderQueue() {
   renderTablePicker(); // busy tables follow the queue
   // The Live Map shows tables from this queue too (billed tables waiting for Cash / GPay).
@@ -3833,6 +3844,8 @@ function renderQueue() {
         orderTypeTag(o.items) +
         '<span class="oq-row-meta" title="' + escapeQueueText(fullTimes) + '">' + meta.join(' \u00B7 ') + '</span>' +
         '<span class="oq-row-amount">\u20B9' + Number(o.amount).toFixed(2) + '</span>' +
+        '<button type="button" class="oq-del" onclick="deleteOrder(' + o.id + ')" title="Delete this order (entered twice or by mistake)" aria-label="Delete ' +
+          escapeQueueText(o.billNo ? 'Bill #' + o.billNo : 'order for Table ' + o.table) + '">' + OQ_DELETE_ICON + '</button>' +
       '</div>' +
       '<div class="oq-row-body">' +
         '<div class="oq-row-items">' + itemsSummary + '</div>' +
@@ -3863,6 +3876,95 @@ function completeOrder(id) {
       renderQueue();
     }, 300);
   }
+}
+
+/* ===== DELETE ONE ORDER FROM THE QUEUE (entered twice or by mistake) ===== */
+function deleteOrder(id) {
+  var order = orderQueue.find(function(o) { return o.id === id; });
+  if (!order) return;
+  var name = order.billNo ? 'Bill #' + order.billNo : 'Order';
+  if (addOnOrderId === id) {
+    showWarningToast('Finish adding first', 'Send or cancel the items being added to ' + name + ', then delete it.');
+    return;
+  }
+  var table = queueOrderTable(order);
+  var items = (order.items || []).map(function(it) { return it.name + ' x' + it.qty; }).join(', ');
+  if (!window.confirm('Delete ' + name + (table ? ' · Table ' + table : '') + ' · ₹' + Number(order.amount).toFixed(2) + '?\n\n' +
+    items + '\n\nUse this only for an order entered twice or by mistake. It will not be counted in sales. ' +
+    'If the kitchen already has the ticket, tell them to cancel it.')) return;
+  // The queue can change while the question is open (paid or deleted on another device)
+  if (orderQueue.indexOf(order) === -1) return;
+
+  if (editOrderId === id) closeEditOrder();
+  // Loaded in the bill panel but not billed yet: empty the panel, or it would be billed again
+  if (order.serverId && activeQrOrderId === order.serverId) {
+    activeQrOrderId = null;
+    billItems = [];
+    var customerEl = document.getElementById('customerName');
+    if (customerEl) customerEl.value = '';
+    selectTable('');
+    renderBill();
+  }
+  orderQueue = orderQueue.filter(function(o) { return o !== order; });
+  persistPendingManualOrders();
+  renderQueue();
+
+  var recordId = queueOrderRecordId(order);
+  var remote = order.source === 'qr' ? deleteQrOrderRemote(order, table) : Promise.resolve();
+  var saved;
+  if (order.billNo) {
+    // Billed: Bill History is what counts it as a sale. The order itself already left Firebase.
+    saved = recordId ? window.BillHistory.markBillDeleted(recordId).catch(function(error) {
+      // Never saved to history: nothing to take out of the sales total
+      if (/not found/i.test(error.message)) return;
+      throw error;
+    }) : Promise.resolve();
+    remote.catch(function(error) {
+      console.error('Could not tell the waiter app about the deleted order:', error);
+      showWarningToast('Waiter app not updated', name + ' is deleted here, but Table ' + table + ' may still look busy in the waiter app.');
+    });
+  } else {
+    saved = remote;
+  }
+
+  showSuccessToast(name + ' deleted', (table ? 'Table ' + table + ' · ' : '') + '₹' + Number(order.amount).toFixed(2) + ' removed');
+  return saved.catch(function(error) {
+    console.error('Could not delete order:', error);
+    if (!orderQueue.some(function(o) { return o.id === order.id || (order.serverId && o.serverId === order.serverId); })) orderQueue.push(order);
+    persistPendingManualOrders();
+    renderQueue();
+    showErrorToast(name + ' was not deleted', 'It is back in the queue. ' + (error.message || 'Check the connection and shop sign-in, then try again.'));
+  });
+}
+
+/** Tells the waiter app and other billing devices, clears the Live Map entry, then removes the order. */
+function deleteQrOrderRemote(order, table) {
+  if (!ordersRef || !order.serverId) return Promise.resolve();
+  var db = firebase.database();
+  return db.ref('orderStatus/' + order.serverId).update({
+    status: 'deleted',
+    deletedAt: firebase.database.ServerValue.TIMESTAMP
+  }).then(function() {
+    return ordersRef.child(order.serverId).remove();
+  }).then(function() {
+    var live = {};
+    live['progress/' + order.serverId] = null;
+    // The table stays busy when it still has its real order
+    var stillBusy = orderQueue.some(function(o) { return !o.payMethod && queueOrderTable(o) === table; });
+    if (/^[1-8]$/.test(table) && !stillBusy) live['tables/' + table + '/occupied'] = false;
+    db.ref('liveMap').update(live).catch(function(error) { console.error('Could not update the Live Map:', error); });
+  });
+}
+
+/** An unbilled order was removed from Firebase: drop it here too if it was deleted, not billed. */
+function dropOrderDeletedElsewhere(orderId) {
+  var waiting = function(o) { return o.serverId === orderId && !o.billNo && activeQrOrderId !== orderId; };
+  if (!orderQueue.some(waiting)) return;
+  firebase.database().ref('orderStatus/' + orderId).once('value').then(function(snapshot) {
+    if ((snapshot.val() || {}).status !== 'deleted') return;
+    orderQueue = orderQueue.filter(function(o) { return !waiting(o); });
+    renderQueue();
+  }).catch(handleOrderSyncError);
 }
 
 /* ===== ADD MORE ITEMS TO A BILL IN THE QUEUE ===== */
