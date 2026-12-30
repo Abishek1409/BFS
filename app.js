@@ -3980,13 +3980,20 @@ function renderEditOrder() {
   document.getElementById('editOrderTotal').innerHTML = 'Total &#x20B9;' + total.toFixed(2) +
     (Math.abs(total - Number(order.amount)) > 0.001 ? ' <span class="edit-order-was">was &#x20B9;' + Number(order.amount).toFixed(2) + '</span>' : '');
 
+  // Selected when every item has that type; a mixed bill shows neither
+  var billType = orderTypeOf(editOrderItems.map(function(it) { return { orderType: it.orderType || 'Dine In' }; }));
+  document.querySelectorAll('#editOrderType .toggle-btn').forEach(function(btn) {
+    btn.classList.toggle('selected', btn.dataset.val === billType);
+    btn.setAttribute('aria-pressed', String(btn.dataset.val === billType));
+  });
+
   if (!editOrderItems.length) {
     list.innerHTML = '<div class="empty-bill">All items removed. Cancel to keep the bill as it was.</div>';
     return;
   }
   list.innerHTML = editOrderItems.map(function(item, idx) {
     var parts = billItemSpecParts(item);
-    parts.push(item.orderType || 'Dine In');
+    parts.push((item.orderType || 'Dine In') + (item.takeAwayExtra ? ' +\u20B9' + item.takeAwayExtra : ''));
     return '<div class="bill-item">' +
       '<div class="bill-item-info">' +
         '<div class="bill-item-name">' + escMenu(item.emoji || '') + ' ' + escMenu(item.name) + '</div>' +
@@ -4006,6 +4013,31 @@ function renderEditOrder() {
       '</div>' +
     '</div>';
   }).join('');
+}
+
+/**
+ * A bill line changed to Dine In or Take Away. The take away charge is added or taken off
+ * per unit; everything else, including the price it was sold at, stays the same.
+ */
+function lineWithOrderType(line, type) {
+  if ((line.orderType || 'Dine In') === type) return line;
+  var out = Object.assign({}, line, { orderType: type });
+  var extra = takeAwayExtraFor(findMenuItemForLine(line) || line, type);
+  out.price = Number(line.price) - (Number(line.takeAwayExtra) || 0) + extra;
+  out.total = out.price * (Number(line.qty) || 1);
+  if (extra) out.takeAwayExtra = extra;
+  else delete out.takeAwayExtra;
+  // QR order names carry their choices: "Tea (Less Sugar, Take Away)"
+  if (type === 'Dine In') {
+    out.name = String(line.name).replace(/,\s*Take Away(?=[,)])/i, '').replace(/\(Take Away,\s*/i, '(').replace(/\s*\(Take Away\)/i, '');
+  }
+  return out;
+}
+
+/** Dine in / Take away buttons in the edit window: the customer changed their mind. */
+function setEditOrderType(type) {
+  editOrderItems = editOrderItems.map(function(it) { return lineWithOrderType(it, type); });
+  renderEditOrder();
 }
 
 function changeEditOrderQty(idx, delta) {

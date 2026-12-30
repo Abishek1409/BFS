@@ -1453,3 +1453,11 @@ body[data-page="history"] .hist-table th, body[data-page="history"] .hist-table 
 body[data-page="history"] .hist-table td:nth-child(3) { white-space: nowrap; font-size: .85rem; }
 body[data-page="history"] .hist-table .ot-tag { margin-bottom: 4px; }
 body[data-page="history"] .hist-actions { flex-direction: column; }
+
+/* Dine in / Take away for the whole bill, in the edit window */
+.edit-order-type { margin: 12px 0; }
+.edit-order-type .toggle-btn { flex: 1; min-height: 44px; }
+@media (max-width: 480px) {
+  .edit-order-modal .modal-actions { flex-wrap: wrap; }
+  .edit-order-modal .modal-actions .btn-primary { flex: 1 0 100%; }
+}
