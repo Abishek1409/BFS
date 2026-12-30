@@ -4180,17 +4180,19 @@ async function saveEditOrder(print) {
 
   if (print) {
     var status = getPrintersStatus();
-    if (!status.printer1.configured) {
-      showErrorToast('Counter printer not configured', 'Configure Printer 1 to print the updated bill, or press Save.',
+    if (!status.printer2.configured) {
+      showErrorToast('Kitchen printer not configured', 'Configure Printer 2 to print the updated ticket, or press Save.',
         [{ label: 'Configure Printers', onClick: function() { showPrinterConfig(); }, primary: true }]);
       return;
     }
     try {
-      setPrintLoading(true, 'Printing updated bill...');
-      await printToUnifiedPrinter('printer1', generateCustomerReceipt({
-        billNo: order.billNo,
+      setPrintLoading(true, 'Sending updated order to kitchen...');
+      await printToUnifiedPrinter('printer2', generateKitchenTicket({
+        // Marked so the kitchen replaces the earlier ticket instead of making the order again
+        billNo: order.billNo + ' UPDATED',
         customerName: order.source === 'qr' ? 'Table ' + order.table : (order.customer || ''),
         table: queueOrderTable(order),
+        addOn: true, // highlights the table above the bill number
         items: items,
         subtotal: total,
         grandTotal: total,
@@ -4199,7 +4201,7 @@ async function saveEditOrder(print) {
       setPrintLoading(false);
     } catch (error) {
       setPrintLoading(false);
-      showErrorToast('Print failed', error.message || 'Could not print the updated bill.', [
+      showErrorToast('Print failed', error.message || 'Could not print the updated kitchen ticket.', [
         { label: 'Retry', onClick: function() { saveEditOrder(true); }, primary: true },
         { label: 'Save without printing', onClick: function() { saveEditOrder(false); }, primary: false }
       ]);
@@ -4221,7 +4223,7 @@ async function saveEditOrder(print) {
 
   closeEditOrder();
   renderQueue();
-  showSuccessToast(print ? 'Updated bill printed' : 'Bill updated', 'Bill #' + order.billNo + ' is now ₹' + total.toFixed(2));
+  showSuccessToast(print ? 'Updated ticket sent to kitchen' : 'Bill updated', 'Bill #' + order.billNo + ' is now ₹' + total.toFixed(2));
 }
 
 var editOrderOverlayEl = document.getElementById('editOrderOverlay');
