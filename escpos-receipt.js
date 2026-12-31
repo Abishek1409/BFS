@@ -555,7 +555,6 @@ function generateCustomerReceipt(billData) {
   // === BILL METADATA ===
   addBytes(buildAddOnTable(billData));
   addBytes(buildBillNumber(billData.billNo));
-  addBytes(buildOrderTypeLine(billData));
   addBytes(CMD.ALIGN_LEFT);
   addBytes(buildDateTimeLine(billData.date));
   
@@ -612,6 +611,9 @@ function generateCustomerReceipt(billData) {
   addLF();
   addLF();
   addText(createLine('='));
+  addLF();
+  // Dine In / Take Away is the last line of the customer bill
+  addBytes(buildOrderTypeLine(billData));
   addLF(3);
   
   // Cut paper

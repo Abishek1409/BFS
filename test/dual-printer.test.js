@@ -384,14 +384,18 @@ test('long kitchen item names wrap instead of being cut', () => {
   assert.ok(text.includes('Special'));
 });
 
-test('both bills show the order type near the bill number', () => {
+test('the order type is at the top of the kitchen ticket and at the bottom of the customer bill', () => {
   const dine = { ...completeBill, items: completeBill.items.map(i => ({ ...i, orderType: 'Dine In' })) };
   const take = { ...completeBill, items: completeBill.items.map(i => ({ ...i, orderType: 'Take Away' })) };
   for (const generate of [generateCustomerReceipt, generateKitchenTicket]) {
     const dineText = receiptText(generate(dine));
     const takeText = receiptText(generate(take));
-    assert.ok(dineText.indexOf('DINE IN') > dineText.indexOf('Bill #B-1042'));
-    assert.ok(dineText.indexOf('DINE IN') < dineText.indexOf('Date:'));
+    if (generate === generateKitchenTicket) {
+      assert.ok(dineText.indexOf('DINE IN') > dineText.indexOf('Bill #B-1042'));
+      assert.ok(dineText.indexOf('DINE IN') < dineText.indexOf('Date:'));
+    } else {
+      assert.ok(dineText.indexOf('DINE IN') > dineText.indexOf('Stay Healthy'));
+    }
     assert.ok(takeText.includes('TAKE AWAY'));
   }
   const mixed = { ...completeBill, items: [{ ...completeBill.items[0], orderType: 'Dine In' }, { ...completeBill.items[0], name: 'Veg Puffs', orderType: 'Take Away' }] };
