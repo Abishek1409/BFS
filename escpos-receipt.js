@@ -324,12 +324,15 @@ function buildOrderTypeLine(billData, big) {
   const label = getOrderTypeLabel(billData);
   if (!label) return [];
   // Mixed label is too long for 2x width, so print it at normal width
-  // big (kitchen ticket): 3x like a title, when it fits on one line
+  // big (kitchen ticket): white on black, and 3x like a title when it fits on one line
+  const text = big ? ` ${label} ` : label;
   const size = label.length > 24 ? [GS, 0x21, 0x01]
-    : big && label.length * 3 <= PAPER_WIDTH_80MM ? [GS, 0x21, 0x22] : CMD.FONT_LARGE;
+    : big && text.length * 3 <= PAPER_WIDTH_80MM ? [GS, 0x21, 0x22] : CMD.FONT_LARGE;
   return [
     ...CMD.ALIGN_CENTER, ...CMD.BOLD_ON, ...size,
-    ...encodeText(label),
+    ...(big ? CMD.REVERSE_ON : []),
+    ...encodeText(text),
+    ...(big ? CMD.REVERSE_OFF : []),
     ...CMD.LINE_FEED,
     ...resetEmphasis()
   ];

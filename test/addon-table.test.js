@@ -18,8 +18,8 @@ for (const [name, make] of [['kitchen', generateKitchenTicket], ['customer', gen
   });
   test(name + ': normal bills and add-ons without a table are not highlighted', () => {
     const normal = text(make(bill({ table: '3' })));
-    assert.ok(!normal.includes('\x1dB\x01') && normal.includes('TABLE 3'));
+    assert.ok(!normal.includes('\x1dB\x01 TABLE') && normal.includes('TABLE 3'));
     const none = text(make(bill({ addOn: true, customerName: 'Ravi' })));
-    assert.ok(!none.includes('\x1dB\x01') && none.includes('Customer: Ravi'));
+    assert.ok(!none.includes('\x1dB\x01 TABLE') && none.includes('Customer: Ravi'));
   });
 }
