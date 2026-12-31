@@ -62,7 +62,7 @@ test('customer receipt includes all populated bill and item fields', () => {
 
 test('kitchen ticket retains the item, quantity, preferences, and no-price layout', () => {
   const text = receiptText(generateKitchenTicket(completeBill));
-  for (const expected of ['B-1042', 'Asha Customer', 'Mango Shake', '2', 'Large', 'Less thick', 'PREF', 'Thank you!']) {
+  for (const expected of ['B-1042', 'Asha Customer', 'Mango Shake', '2', 'Large', 'Less thick', 'PREF']) {
     assert.ok(text.includes(expected), `kitchen ticket missing ${expected}`);
   }
   assert.ok(!text.includes('Rs.75.00'));
@@ -384,18 +384,13 @@ test('long kitchen item names wrap instead of being cut', () => {
   assert.ok(text.includes('Special'));
 });
 
-test('the order type is at the top of the kitchen ticket and at the bottom of the customer bill', () => {
+test('both bills show the order type at the bottom', () => {
   const dine = { ...completeBill, items: completeBill.items.map(i => ({ ...i, orderType: 'Dine In' })) };
   const take = { ...completeBill, items: completeBill.items.map(i => ({ ...i, orderType: 'Take Away' })) };
   for (const generate of [generateCustomerReceipt, generateKitchenTicket]) {
     const dineText = receiptText(generate(dine));
     const takeText = receiptText(generate(take));
-    if (generate === generateKitchenTicket) {
-      assert.ok(dineText.indexOf('DINE IN') > dineText.indexOf('Bill #B-1042'));
-      assert.ok(dineText.indexOf('DINE IN') < dineText.indexOf('Date:'));
-    } else {
-      assert.ok(dineText.indexOf('DINE IN') > dineText.indexOf('Stay Healthy'));
-    }
+    assert.ok(dineText.indexOf('DINE IN') > dineText.lastIndexOf('-----'));
     assert.ok(takeText.includes('TAKE AWAY'));
   }
   const mixed = { ...completeBill, items: [{ ...completeBill.items[0], orderType: 'Dine In' }, { ...completeBill.items[0], name: 'Veg Puffs', orderType: 'Take Away' }] };

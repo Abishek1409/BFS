@@ -18,7 +18,16 @@ for (const [label, items] of [
   });
 }
 
-test('the kitchen ticket keeps it at the top', () => {
+test('the kitchen ticket ends with only the order type, 3x size, and no greeting', () => {
   const t = text(generateKitchenTicket(bill(item('Tea', 'Take Away'))));
-  assert.ok(t.indexOf('TAKE AWAY') < t.indexOf('Date:'));
+  assert.equal(t.split('TAKE AWAY').length, 2);
+  assert.ok(t.includes('\x1d!\x22TAKE AWAY\n'));
+  assert.ok(t.indexOf('TAKE AWAY') > t.lastIndexOf('-----'));
+  assert.ok(!/thank you|stay fresh/i.test(t));
+});
+
+test('a mixed kitchen ticket fits on one line', () => {
+  const t = text(generateKitchenTicket(bill(item('Tea', 'Dine In'), item('Coffee', 'Take Away'))));
+  assert.ok(!t.includes('\x1d!\x22DINE'));
+  assert.ok(t.indexOf('DINE IN + TAKE AWAY') > t.lastIndexOf('-----'));
 });

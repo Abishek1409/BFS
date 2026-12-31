@@ -320,11 +320,13 @@ function buildTableAndCustomerLines(billData) {
   return out;
 }
 
-function buildOrderTypeLine(billData) {
+function buildOrderTypeLine(billData, big) {
   const label = getOrderTypeLabel(billData);
   if (!label) return [];
   // Mixed label is too long for 2x width, so print it at normal width
-  const size = label.length > 24 ? [GS, 0x21, 0x01] : CMD.FONT_LARGE;
+  // big (kitchen ticket): 3x like a title, when it fits on one line
+  const size = label.length > 24 ? [GS, 0x21, 0x01]
+    : big && label.length * 3 <= PAPER_WIDTH_80MM ? [GS, 0x21, 0x22] : CMD.FONT_LARGE;
   return [
     ...CMD.ALIGN_CENTER, ...CMD.BOLD_ON, ...size,
     ...encodeText(label),
@@ -427,7 +429,6 @@ function generateKitchenTicket(billData) {
   // === HEADER (no shop title on the kitchen ticket) ===
   addBytes(buildAddOnTable(billData));
   addBytes(buildBillNumber(billData.billNo));
-  addBytes(buildOrderTypeLine(billData));
   addBytes(CMD.ALIGN_LEFT);
   addBytes(buildDateTimeLine(billData.date));
   
@@ -486,10 +487,9 @@ function generateKitchenTicket(billData) {
   });
   
   // === FOOTER ===
-  addBytes(CMD.ALIGN_CENTER);
-  addText('Thank you!');
+  // Only Dine In / Take Away, large, so the kitchen knows whether to pack the order
   addLF();
-  addText('Stay Fresh | Stay Healthy');
+  addBytes(buildOrderTypeLine(billData, true));
   addLF(3);
   
   // Cut paper
