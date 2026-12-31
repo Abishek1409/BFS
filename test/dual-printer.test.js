@@ -222,7 +222,7 @@ test('customer receipt emphasises the title initials, both emphasise the bill nu
       }
       assert.ok(doc.includes(bytesOf(boldStrike, [0x1D, 0x21, 0x22, initials.B])), 'title not bold + double-strike');
     }
-    assert.ok(doc.includes(bytesOf(boldStrike, CMD.FONT_LARGE, [...Buffer.from('Bill #B-1042')])), 'bill number not emphasised');
+    assert.ok(doc.includes(bytesOf(boldStrike, generate === generateKitchenTicket ? CMD.FONT_XLARGE : CMD.FONT_LARGE, [...Buffer.from('Bill #B-1042')])), 'bill number not emphasised');
 
     const lines = decodeLines(doc);
     const dateLine = lines.find(l => l.text.startsWith('Date:'));

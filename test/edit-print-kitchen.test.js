@@ -26,7 +26,7 @@ test('Save and print sends the updated order to Printer 2 only', async () => {
   const t = setup();
   await t.save(true);
   assert.deepEqual(t.prints.map(p => p[0]), ['printer2']);
-  assert.match(t.prints[0][1], /105 UPDATED/);
+  assert.match(t.prints[0][1], /\x1d!\x22Bill #105\n\x1d!\x22UPDATED\n/);
   assert.match(t.prints[0][1], /TABLE 3/);
   assert.equal(t.order.amount, 30);
 });

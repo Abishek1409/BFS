@@ -262,14 +262,20 @@ function buildShopTitle() {
  * @param {string} billNo - Bill number
  * @returns {Array<number>} ESC/POS bytes, ending with a line feed
  */
-function buildBillNumber(billNo) {
+function buildBillNumber(billNo, big) {
   const text = `Bill #${billNo === undefined || billNo === null ? '' : billNo}`
     .substring(0, BILL_NUMBER_MAX_CHARS);
 
+  // big (kitchen ticket): 3x. "Bill #105 UPDATED" is too wide for that, so UPDATED goes on its own line
+  const fits = t => t.length * 3 <= PAPER_WIDTH_80MM;
+  const note = big && !fits(text) ? text.match(/^(Bill #\S+) (.+)$/) : null;
+  const lines = note ? [note[1], note[2]] : [text];
+
   return [
-    ...CMD.ALIGN_CENTER, ...CMD.BOLD_ON, ...CMD.DOUBLE_STRIKE_ON, ...CMD.FONT_LARGE,
-    ...encodeText(text),
-    ...CMD.LINE_FEED,
+    ...CMD.ALIGN_CENTER, ...CMD.BOLD_ON, ...CMD.DOUBLE_STRIKE_ON,
+    ...lines.flatMap(line => [
+      ...(big && fits(line) ? CMD.FONT_XLARGE : CMD.FONT_LARGE), ...encodeText(line), ...CMD.LINE_FEED
+    ]),
     ...resetEmphasis()
   ];
 }
@@ -306,12 +312,14 @@ const KITCHEN_PRINT_WIDTH_576 = [GS, 0x57, 0x40, 0x02];  // GS W: 576 dots (72mm
 /**
  * Bold "TABLE 3" line, then "Customer: Ravi". The customer line is left out when it only repeats the table.
  */
-function buildTableAndCustomerLines(billData) {
+function buildTableAndCustomerLines(billData, big) {
   const table = billData.table != null ? String(billData.table).trim() : '';
   const customer = billData.customerName ? String(billData.customerName).trim() : '';
   const out = [];
   if (table && !billData.addOn) { // an add-on print already has it at the top
-    out.push(...CMD.BOLD_ON, ...CMD.FONT_LARGE, ...encodeText(`TABLE ${table}`.substring(0, 24)),
+    const text = `TABLE ${table}`.substring(0, 24);
+    const size = big && text.length * 3 <= PAPER_WIDTH_80MM ? CMD.FONT_XLARGE : CMD.FONT_LARGE;
+    out.push(...CMD.BOLD_ON, ...size, ...encodeText(text),
       ...CMD.LINE_FEED, ...resetEmphasis());
   }
   if (customer && customer !== 'Table ' + table) {
@@ -431,13 +439,13 @@ function generateKitchenTicket(billData) {
   
   // === HEADER (no shop title on the kitchen ticket) ===
   addBytes(buildAddOnTable(billData));
-  addBytes(buildBillNumber(billData.billNo));
+  addBytes(buildBillNumber(billData.billNo, true));
   addBytes(CMD.ALIGN_LEFT);
   addBytes(buildDateTimeLine(billData.date));
   
   // Customer name if provided
   addBytes(CMD.ALIGN_LEFT);
-  addBytes(buildTableAndCustomerLines(billData));
+  addBytes(buildTableAndCustomerLines(billData, true));
   
   addText(createLine('-'));
   addLF();
