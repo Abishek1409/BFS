@@ -1483,6 +1483,7 @@ function addToBill() {
     if (old.uid != null) line.uid = old.uid;
     if (old.amendmentId) line.amendmentId = old.amendmentId;
     if (old.isNew) line.isNew = true;
+    if (old.editFrom != null) line.editFrom = old.editFrom;
     edit.items[edit.index] = line;
     closeModal();
     edit.onSave();
@@ -4063,7 +4064,7 @@ function startEditOrder(id) {
     return;
   }
   editOrderId = id;
-  editOrderItems = (order.items || []).map(function(it) { return Object.assign({}, it); });
+  editOrderItems = (order.items || []).map(function(it, i) { return Object.assign({}, it, { editFrom: i }); });
   editOrderStartLength = editOrderItems.length;
   toggleEditAdd(false);
   renderEditOrder();
@@ -4215,26 +4216,41 @@ function closeEditOrder() {
   editOrderItems = [];
 }
 
+/** What changed on a bill line, for the kitchen: '' when nothing the kitchen cares about did. */
+function editNoteFor(was, now) {
+  if (!was) return 'NEW';
+  var notes = [];
+  if (Number(was.qty) !== Number(now.qty)) notes.push('QTY WAS ' + was.qty);
+  if ((was.orderType || 'Dine In') !== (now.orderType || 'Dine In')) notes.push('NOW ' + String(now.orderType || 'Dine In').toUpperCase());
+  var kitchenName = function(it) { return it.baseName || it.name; };
+  if (kitchenName(was) !== kitchenName(now)) notes.push('WAS ' + kitchenName(was));
+  if (['ice', 'sugar', 'size', 'note'].some(function(k) { return (was[k] || '') !== (now[k] || ''); })) notes.push('OPTIONS CHANGED');
+  return notes.join(' | ');
+}
+
 /**
- * Kitchen ticket for an edited bill. Only new items were added: print just those, as ADD-ON,
- * so the kitchen does not make the rest again. Anything else changed: print the whole order
- * as UPDATED, with the new items marked.
+ * Kitchen ticket for an edited bill: EDITED at the top, then the whole order with the new,
+ * changed and removed items highlighted.
  */
 function editKitchenTicket(order, before, edited, items) {
-  var same = function(a, b) { return JSON.stringify(snapshotBillItem(a)) === JSON.stringify(snapshotBillItem(b)); };
-  var kept = edited.filter(function(it) { return !it.isNew; });
-  var added = edited.filter(function(it) { return it.isNew; });
-  var onlyAdded = added.length > 0 && kept.length === before.length &&
-    kept.every(function(it, i) { return same(it, before[i]); });
-  var printed = onlyAdded ? added.map(snapshotBillItem) : items.map(function(it, i) {
-    return edited[i] && edited[i].isNew ? Object.assign({}, it, { name: 'NEW: ' + it.name }) : it;
+  var stillThere = {};
+  var printed = items.map(function(it, i) {
+    var line = edited[i];
+    if (!line) return it; // added by a waiter meanwhile: it has its own ticket
+    if (line.editFrom != null) stillThere[line.editFrom] = true;
+    var note = editNoteFor(line.editFrom != null ? before[line.editFrom] : null, it);
+    return note ? Object.assign({}, it, { editNote: note }) : it;
   });
-  var total = printed.reduce(function(s, i) { return s + Number(i.total); }, 0);
+  before.forEach(function(it, i) {
+    // No order type: a removed item must not change Dine In / Take Away at the bottom
+    if (!stillThere[i]) printed.push(Object.assign({}, it, { editNote: 'REMOVED - DO NOT MAKE', orderType: '' }));
+  });
+  var total = items.reduce(function(s, i) { return s + Number(i.total); }, 0);
   return {
-    billNo: order.billNo + (onlyAdded ? ' ADD-ON' : ' UPDATED'),
+    billNo: order.billNo,
+    edited: true,
     customerName: order.source === 'qr' ? 'Table ' + order.table : (order.customer || ''),
     table: queueOrderTable(order),
-    addOn: true, // highlights the table above the bill number
     items: printed,
     subtotal: total,
     grandTotal: total,

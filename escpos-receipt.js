@@ -438,6 +438,11 @@ function generateKitchenTicket(billData) {
   addBytes(CMD.INIT, CMD.FONT_A, KITCHEN_LEFT_MARGIN_0, KITCHEN_PRINT_WIDTH_576);
   
   // === HEADER (no shop title on the kitchen ticket) ===
+  if (billData.edited) {
+    addBytes(CMD.ALIGN_CENTER, CMD.BOLD_ON, CMD.FONT_XLARGE, CMD.REVERSE_ON);
+    addText(' EDITED ');
+    addBytes(CMD.REVERSE_OFF, CMD.LINE_FEED, resetEmphasis());
+  }
   addBytes(buildAddOnTable(billData));
   addBytes(buildBillNumber(billData.billNo, true));
   addBytes(CMD.ALIGN_LEFT);
@@ -473,10 +478,19 @@ function generateKitchenTicket(billData) {
       const row = index === 0
         ? padText(line, NAME) + padText(qty, QTY, 'right') + padText(prefSymbol, PREF, 'right')
         : line;
-      addText(row);
+      // Edited bill: the changed item is white on black across the whole row
+      if (item.editNote) addBytes(CMD.REVERSE_ON);
+      addText(item.editNote ? padText(row, PAPER_WIDTH_80MM) : row);
+      if (item.editNote) addBytes(CMD.REVERSE_OFF);
       addLF();
     });
     addBytes(CMD.FONT_NORMAL, CMD.BOLD_OFF);
+    if (item.editNote) {
+      addBytes(CMD.BOLD_ON);
+      addText('  ' + item.editNote);
+      addLF();
+      addBytes(CMD.BOLD_OFF);
+    }
     
     // Item details (size, note, order type when mixed)
     const details = [];
