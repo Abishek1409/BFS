@@ -87,7 +87,8 @@
   <div class="modal edit-order-modal">
     <h3 id="editOrderTitle">Edit Bill</h3>
     <div class="modal-price" id="editOrderTotal">&#x20B9;0</div>
-    <div class="toggle-group edit-order-type" id="editOrderType" role="group" aria-label="Change the whole bill to dine in or take away">
+    <div class="edit-type-label" id="editOrderTypeLabel" aria-live="polite">Whole bill</div>
+    <div class="toggle-group edit-order-type" id="editOrderType" role="group" aria-labelledby="editOrderTypeLabel">
       <button type="button" class="toggle-btn" data-val="Dine In" onclick="setEditOrderType('Dine In')">Dine in</button>
       <button type="button" class="toggle-btn" data-val="Take Away" onclick="setEditOrderType('Take Away')">Take away <span class="opt-extra">+&#x20B9;5 per item</span></button>
     </div>

@@ -4132,8 +4132,11 @@ function renderEditOrder() {
   document.getElementById('editOrderTotal').innerHTML = 'Total &#x20B9;' + total.toFixed(2) +
     (Math.abs(total - Number(order.amount)) > 0.001 ? ' <span class="edit-order-was">was &#x20B9;' + Number(order.amount).toFixed(2) + '</span>' : '');
 
-  // Selected when every item has that type; a mixed bill shows neither
-  var billType = orderTypeOf(editOrderItems.map(function(it) { return { orderType: it.orderType || 'Dine In' }; }));
+  // Selected when every item it changes has that type; a mix shows neither
+  var typeTargets = editOrderTypeTargets();
+  var typeLabel = document.getElementById('editOrderTypeLabel');
+  if (typeLabel) typeLabel.textContent = typeTargets === editOrderItems ? 'Whole bill' : 'New items only';
+  var billType = orderTypeOf(typeTargets.map(function(it) { return { orderType: it.orderType || 'Dine In' }; }));
   document.querySelectorAll('#editOrderType .toggle-btn').forEach(function(btn) {
     btn.classList.toggle('selected', btn.dataset.val === billType);
     btn.setAttribute('aria-pressed', String(btn.dataset.val === billType));
@@ -4145,11 +4148,18 @@ function renderEditOrder() {
   }
   list.innerHTML = editOrderItems.map(function(item, idx) {
     var parts = billItemSpecParts(item);
-    parts.push((item.orderType || 'Dine In') + (item.takeAwayExtra ? ' +\u20B9' + item.takeAwayExtra : ''));
+    var away = item.orderType === 'Take Away';
+    var typeButton = function(type, label, on) {
+      return '<button type="button" aria-pressed="' + on + '" onclick="setEditItemType(' + idx + ', \'' + type + '\')">' + label + '</button>';
+    };
     return '<div class="bill-item">' +
       '<div class="bill-item-info">' +
         '<div class="bill-item-name">' + escMenu(item.emoji || '') + ' ' + escMenu(item.name) + (item.isNew ? ' <span class="edit-new-tag">New</span>' : '') + '</div>' +
-        '<div class="bill-item-spec">' + parts.map(escMenu).join(' &middot; ') + '</div>' +
+        (parts.length ? '<div class="bill-item-spec">' + parts.map(escMenu).join(' &middot; ') + '</div>' : '') +
+        '<div class="edit-item-type" role="group" aria-label="' + escMenu(item.name) + '">' +
+          typeButton('Dine In', 'Dine in', !away) +
+          typeButton('Take Away', 'Take away', away) +
+        '</div>' +
       '</div>' +
       '<div class="bill-item-qty-price">' +
         '<div class="qty-stepper">' +
@@ -4186,9 +4196,23 @@ function lineWithOrderType(line, type) {
   return out;
 }
 
-/** Dine in / Take away buttons in the edit window: the customer changed their mind. */
+/** Items the top Dine in / Take away buttons change: only the new ones once something was added, else the whole bill. */
+function editOrderTypeTargets() {
+  var added = editOrderItems.filter(function(it) { return it.isNew; });
+  return added.length ? added : editOrderItems;
+}
+
+/** Dine in / Take away buttons at the top of the edit window. */
 function setEditOrderType(type) {
-  editOrderItems = editOrderItems.map(function(it) { return lineWithOrderType(it, type); });
+  var targets = editOrderTypeTargets();
+  editOrderItems = editOrderItems.map(function(it) { return targets.indexOf(it) === -1 ? it : lineWithOrderType(it, type); });
+  renderEditOrder();
+}
+
+/** Dine in / Take away switch on one item. */
+function setEditItemType(idx, type) {
+  if (!editOrderItems[idx]) return;
+  editOrderItems[idx] = lineWithOrderType(editOrderItems[idx], type);
   renderEditOrder();
 }
 

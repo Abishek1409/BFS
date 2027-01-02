@@ -1500,7 +1500,16 @@ body[data-page="history"] .hist-table .ot-tag { margin-bottom: 4px; }
 body[data-page="history"] .hist-actions { flex-direction: column; }
 
 /* Dine in / Take away for the whole bill, in the edit window */
-.edit-order-type { margin: 12px 0; }
+.edit-type-label { margin-top: 12px; color: var(--muted); font-size: .8rem; font-weight: 600; }
+.edit-order-type { margin: 6px 0 12px; }
+.edit-item-type { display: inline-flex; margin-top: 6px; border: 1px solid rgba(217, 170, 69, .3); border-radius: 8px; overflow: hidden; }
+.edit-item-type button {
+  min-height: 32px; padding: 0 10px; border: 0; background: transparent; color: var(--muted);
+  font-family: inherit; font-size: .78rem; white-space: nowrap; cursor: pointer;
+}
+.edit-item-type button[aria-pressed="true"] { background: rgba(217, 170, 69, .22); color: #f5d27a; font-weight: 700; }
+.edit-item-type button:focus-visible { outline: 2px solid #f5d27a; outline-offset: -2px; }
+@media (pointer: coarse) { .edit-item-type button { min-height: 40px; } }
 .edit-order-type .toggle-btn { flex: 1; min-height: 44px; }
 @media (max-width: 480px) {
   .edit-order-modal h3 { font-size: 1.3rem; }
