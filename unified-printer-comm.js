@@ -574,11 +574,18 @@ async function sendViaPrintServer(printer, data) {
     method: 'POST',
     headers: { 'Content-Type': 'application/octet-stream' },
     body: data,
-    signal: AbortSignal.timeout(12000)
+    signal: AbortSignal.timeout(25000) // the server itself tries the printer up to 3 times
   });
   let response;
   try {
-    response = await post('/print-to');
+    try {
+      response = await post('/print-to');
+    } catch (error) {
+      if (isTimeoutError(error)) throw error;
+      // The server may be restarting: it never got this job, so sending it again is safe
+      await new Promise(resolve => setTimeout(resolve, 4000));
+      response = await post('/print-to');
+    }
     // Older print servers only accept POST /print?ip=...&port=...
     if (response.status === 404) response = await post('/print');
   } catch (error) {
@@ -593,10 +600,21 @@ async function sendViaPrintServer(printer, data) {
       const body = await response.json();
       message = body.error || (body.results && Object.values(body.results).map(r => r.error).filter(Boolean)[0]) || message;
     } catch (_) { /* non-JSON body */ }
-    const err = new Error(message);
+    const err = new Error(printerProblemText(message, printer));
     err.reachedServer = true;
     throw err;
   }
+}
+
+/** Network codes from the print server in words the cashier can act on. */
+function printerProblemText(message, printer) {
+  if (/ECONNREFUSED|ECONNRESET/.test(message)) {
+    return `The printer at ${printer.ip} refused the job. Switch it off and on, then retry.`;
+  }
+  if (/ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EHOSTDOWN|Connection timeout/.test(message)) {
+    return `No answer from the printer at ${printer.ip}. Check that it is on and connected to the shop network, then retry.`;
+  }
+  return message;
 }
 
 // Printers already warned about in this page load
@@ -633,7 +651,17 @@ function warnDirectPrinter(printer) {
  * @param {Uint8Array} escposData - ESC/POS receipt data
  * @returns {Promise<Object>}
  */
-async function printToUnifiedPrinter(printerId, escposData) {
+const printerLines = {}; // last job of each printer
+
+function printToUnifiedPrinter(printerId, escposData) {
+  // One job at a time per printer. A failed job does not block the next one,
+  // and the two printers never wait for each other.
+  const run = (printerLines[printerId] || Promise.resolve()).then(() => printNow(printerId, escposData));
+  printerLines[printerId] = run.catch(() => {});
+  return run;
+}
+
+async function printNow(printerId, escposData) {
   const printer = printerConnections[printerId];
   
   if (!printer.type) {

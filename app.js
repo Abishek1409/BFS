@@ -1297,7 +1297,8 @@ function openModal(id, edit) {
     row.querySelectorAll('.toggle-btn').forEach((b,i) => b.classList.toggle('selected', i === 0));
   });
   // Default to the order type already used on this bill
-  const lastType = line ? line.orderType : (billItems.length ? billItems[billItems.length - 1].orderType : 'Dine In');
+  const typeBill = modalEdit ? modalEdit.items : billItems;
+  const lastType = line ? line.orderType : (typeBill.length ? typeBill[typeBill.length - 1].orderType : 'Dine In');
   setToggleVal('orderTypeRow', lastType || 'Dine In');
   if (line) {
     setToggleVal('iceRow', line.ice);
@@ -1307,7 +1308,7 @@ function openModal(id, edit) {
 
   setModalItem(item);
   const addLabel = document.getElementById('modalAddLabel');
-  if (addLabel) addLabel.textContent = modalEdit ? 'Save changes' : 'Add to bill';
+  if (addLabel) addLabel.textContent = modalEdit && !modalEdit.adding ? 'Save changes' : 'Add to bill';
   document.getElementById('itemOverlay').classList.add('show');
 }
 
@@ -1481,6 +1482,7 @@ function addToBill() {
     const old = edit.items[edit.index] || {};
     if (old.uid != null) line.uid = old.uid;
     if (old.amendmentId) line.amendmentId = old.amendmentId;
+    if (old.isNew) line.isNew = true;
     edit.items[edit.index] = line;
     closeModal();
     edit.onSave();
@@ -3832,8 +3834,7 @@ function renderQueue() {
     var actions = qrNeedsPrint
       ? '<button class="oq-btn oq-btn-wide" onclick="loadQrOrder(\'' + escapeQueueText(o.serverId) + '\')">Load &amp; Print</button>'
       : (o.billNo
-          ? '<button class="oq-btn oq-btn-add' + (adding ? ' active' : '') + '" onclick="startAddToOrder(' + o.id + ')" title="Add more items to this bill">' + (adding ? 'Adding\u2026' : '+ Add') + '</button>' +
-            '<button class="oq-btn oq-btn-edit" onclick="startEditOrder(' + o.id + ')" title="Change, re-type or remove items on this bill">\u270E Edit</button>'
+          ? '<button class="oq-btn oq-btn-edit" onclick="startEditOrder(' + o.id + ')" title="Add, change or remove items on this bill">\u270E Edit</button>'
           : '') +
         '<button class="oq-btn oq-btn-pay" onclick="payOrder(' + o.id + ',\'cash\')" title="Paid in cash \u2014 close this order">\uD83D\uDCB5 Cash</button>' +
         '<button class="oq-btn oq-btn-pay" onclick="payOrder(' + o.id + ',\'gpay\')" title="Paid by GPay \u2014 close this order">\uD83D\uDCF1 GPay</button>';
@@ -4048,8 +4049,8 @@ function cancelAddToOrder() {
 }
 
 /* ===== EDIT A BILL IN THE QUEUE ===== */
-// The cashier changes quantities, types and options, or removes items, on a bill
-// waiting for Cash / GPay. "+ Add" is still the way to add new items.
+// The cashier adds items, changes quantities, types and options, or removes items,
+// on a bill waiting for Cash / GPay.
 var editOrderId = null;
 var editOrderItems = [];
 var editOrderStartLength = 0;
@@ -4064,8 +4065,56 @@ function startEditOrder(id) {
   editOrderId = id;
   editOrderItems = (order.items || []).map(function(it) { return Object.assign({}, it); });
   editOrderStartLength = editOrderItems.length;
+  toggleEditAdd(false);
   renderEditOrder();
   document.getElementById('editOrderOverlay').classList.add('show');
+}
+
+/** Opens or closes the menu inside the edit window. */
+function toggleEditAdd(open) {
+  var panel = document.getElementById('editAddPanel');
+  var button = document.getElementById('editAddToggle');
+  if (!panel || !button) return;
+  if (open === undefined) open = panel.hidden;
+  panel.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+  button.textContent = open ? 'Close menu' : '+ Add items';
+  if (!open) return;
+  var search = document.getElementById('editAddSearch');
+  search.value = '';
+  renderEditAddMenu();
+  button.scrollIntoView({ block: 'start' });
+  // On phones the keyboard would cover the list
+  if (!window.matchMedia('(pointer: coarse)').matches) search.focus();
+}
+
+function renderEditAddMenu() {
+  var q = document.getElementById('editAddSearch').value.trim().toLowerCase();
+  var cats = [], byCat = {};
+  menuItems.forEach(function(item) {
+    if (q && (item.name + ' ' + item.cat).toLowerCase().indexOf(q) === -1) return;
+    if (!byCat[item.cat]) { byCat[item.cat] = []; cats.push(item.cat); }
+    byCat[item.cat].push(item);
+  });
+  document.getElementById('editAddMenu').innerHTML = cats.map(function(cat) {
+    return '<div class="edit-add-cat">' + escMenu(cat) + '</div>' + byCat[cat].map(function(item) {
+      var out = isMenuItemOutOfStock(item);
+      return '<button type="button" class="edit-add-item" onclick="addEditOrderItem(' + Number(item.id) + ')"' + (out ? ' disabled' : '') + '>' +
+        '<span>' + escMenu(item.emoji || '') + ' ' + escMenu(item.name) + '</span>' +
+        '<span class="edit-add-price">' + (out ? 'Out of stock' : '&#x20B9;' + escMenu(item.price)) + '</span></button>';
+    }).join('');
+  }).join('') || '<div class="empty-bill">No items match.</div>';
+}
+
+/** Picks the options in the usual popup, then puts the item on the bill being edited. */
+function addEditOrderItem(menuId) {
+  var items = editOrderItems, index = items.length;
+  openModal(menuId, { items: items, index: index, adding: true, onSave: function() {
+    items[index].isNew = true;
+    renderEditOrder();
+    var list = document.getElementById('editOrderList');
+    list.scrollTop = list.scrollHeight;
+  } });
 }
 
 function getEditOrder() {
@@ -4098,7 +4147,7 @@ function renderEditOrder() {
     parts.push((item.orderType || 'Dine In') + (item.takeAwayExtra ? ' +\u20B9' + item.takeAwayExtra : ''));
     return '<div class="bill-item">' +
       '<div class="bill-item-info">' +
-        '<div class="bill-item-name">' + escMenu(item.emoji || '') + ' ' + escMenu(item.name) + '</div>' +
+        '<div class="bill-item-name">' + escMenu(item.emoji || '') + ' ' + escMenu(item.name) + (item.isNew ? ' <span class="edit-new-tag">New</span>' : '') + '</div>' +
         '<div class="bill-item-spec">' + parts.map(escMenu).join(' &middot; ') + '</div>' +
       '</div>' +
       '<div class="bill-item-qty-price">' +
@@ -4166,48 +4215,65 @@ function closeEditOrder() {
   editOrderItems = [];
 }
 
-async function saveEditOrder(print) {
+/**
+ * Kitchen ticket for an edited bill. Only new items were added: print just those, as ADD-ON,
+ * so the kitchen does not make the rest again. Anything else changed: print the whole order
+ * as UPDATED, with the new items marked.
+ */
+function editKitchenTicket(order, before, edited, items) {
+  var same = function(a, b) { return JSON.stringify(snapshotBillItem(a)) === JSON.stringify(snapshotBillItem(b)); };
+  var kept = edited.filter(function(it) { return !it.isNew; });
+  var added = edited.filter(function(it) { return it.isNew; });
+  var onlyAdded = added.length > 0 && kept.length === before.length &&
+    kept.every(function(it, i) { return same(it, before[i]); });
+  var printed = onlyAdded ? added.map(snapshotBillItem) : items.map(function(it, i) {
+    return edited[i] && edited[i].isNew ? Object.assign({}, it, { name: 'NEW: ' + it.name }) : it;
+  });
+  var total = printed.reduce(function(s, i) { return s + Number(i.total); }, 0);
+  return {
+    billNo: order.billNo + (onlyAdded ? ' ADD-ON' : ' UPDATED'),
+    customerName: order.source === 'qr' ? 'Table ' + order.table : (order.customer || ''),
+    table: queueOrderTable(order),
+    addOn: true, // highlights the table above the bill number
+    items: printed,
+    subtotal: total,
+    grandTotal: total,
+    date: new Date()
+  };
+}
+
+/** Prints an edited bill's ticket. The bill is already saved, so a printer problem only shows a Retry. */
+function printEditTicket(ticket) {
+  var label = 'Bill #' + ticket.billNo;
+  if (!getPrintersStatus().printer2.configured) {
+    showErrorToast('Saved, but not printed', label + ': the kitchen printer (Printer 2) is not set up.', [
+      { label: 'Configure Printers', onClick: function() { showPrinterConfig(); }, primary: true }]);
+    return Promise.resolve(false);
+  }
+  return printToUnifiedPrinter('printer2', generateKitchenTicket(ticket)).then(function() {
+    showSuccessToast('Printed in kitchen', label);
+    return true;
+  }).catch(function(error) {
+    console.error('Edited bill did not print:', error);
+    showErrorToast('Saved, but not printed in kitchen', label + ': ' + (error.message || 'the printer did not answer.'), [
+      { label: 'Print again', onClick: function() { printEditTicket(ticket); }, primary: true }]);
+    return false;
+  });
+}
+
+/** Saves the edited bill first. Printing comes after, so a printer can never block the save. */
+function saveEditOrder(print) {
   var order = getEditOrder();
   if (!order) { closeEditOrder(); return; }
   if (!editOrderItems.length) {
     showWarningToast('Bill is empty', 'Keep at least one item on Bill #' + order.billNo + ', or press Cancel.');
     return;
   }
-  var items = editOrderItems.map(snapshotBillItem);
+  var before = (order.items || []).slice(0, editOrderStartLength);
   // A waiter may have added items while this was open: keep them
-  items = items.concat((order.items || []).slice(editOrderStartLength));
+  var items = editOrderItems.map(snapshotBillItem).concat((order.items || []).slice(editOrderStartLength));
   var total = items.reduce(function(s, i) { return s + Number(i.total); }, 0);
-
-  if (print) {
-    var status = getPrintersStatus();
-    if (!status.printer2.configured) {
-      showErrorToast('Kitchen printer not configured', 'Configure Printer 2 to print the updated ticket, or press Save.',
-        [{ label: 'Configure Printers', onClick: function() { showPrinterConfig(); }, primary: true }]);
-      return;
-    }
-    try {
-      setPrintLoading(true, 'Sending updated order to kitchen...');
-      await printToUnifiedPrinter('printer2', generateKitchenTicket({
-        // Marked so the kitchen replaces the earlier ticket instead of making the order again
-        billNo: order.billNo + ' UPDATED',
-        customerName: order.source === 'qr' ? 'Table ' + order.table : (order.customer || ''),
-        table: queueOrderTable(order),
-        addOn: true, // highlights the table above the bill number
-        items: items,
-        subtotal: total,
-        grandTotal: total,
-        date: new Date()
-      }));
-      setPrintLoading(false);
-    } catch (error) {
-      setPrintLoading(false);
-      showErrorToast('Print failed', error.message || 'Could not print the updated kitchen ticket.', [
-        { label: 'Retry', onClick: function() { saveEditOrder(true); }, primary: true },
-        { label: 'Save without printing', onClick: function() { saveEditOrder(false); }, primary: false }
-      ]);
-      return;
-    }
-  }
+  var ticket = print ? editKitchenTicket(order, before, editOrderItems, items) : null;
 
   order.items = items;
   order.amount = total;
@@ -4223,7 +4289,8 @@ async function saveEditOrder(print) {
 
   closeEditOrder();
   renderQueue();
-  showSuccessToast(print ? 'Updated ticket sent to kitchen' : 'Bill updated', 'Bill #' + order.billNo + ' is now ₹' + total.toFixed(2));
+  showSuccessToast('Bill saved', 'Bill #' + order.billNo + ' is now ₹' + total.toFixed(2) + (print ? '. Sending to kitchen…' : ''));
+  if (ticket) return printEditTicket(ticket);
 }
 
 var editOrderOverlayEl = document.getElementById('editOrderOverlay');

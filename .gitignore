@@ -9,3 +9,6 @@ firebase-adminsdk-*.json
 
 # Local data backups (order data)
 backups/
+
+# Print server log on the shop computer
+print-server.log

@@ -12,6 +12,8 @@
 const express = require('express');
 const cors = require('cors');
 const net = require('net');
+const fs = require('fs');
+const path = require('path');
 
 const PORT = Number(process.env.PORT || 3000);
 // Listen on this computer only, so other devices on the shop Wi-Fi cannot send print jobs.
@@ -161,83 +163,126 @@ function isPrivateIPv4(ip) {
   return a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
 }
 
+// How a job reaches a printer. Network printers usually accept one connection at a time, so
+// jobs for the same printer wait in line, and a printer that does not answer is tried again.
+const CONNECT_TIMEOUT = 3000;
+const SEND_TIMEOUT = 10000;
+const RETRY_DELAYS = [700, 1500];   // wait before the 2nd and 3rd try
+const queues = new Map();           // "ip:port" -> { tail, failing }
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Runs one task at a time per printer. A failed task does not stop the next one. */
+function inLine(printer, task) {
+  const key = `${printer.ip}:${printer.port}`;
+  const queue = queues.get(key) || { tail: Promise.resolve(), failing: false };
+  queues.set(key, queue);
+  const run = queue.tail.then(() => task(queue));
+  queue.tail = run.catch(() => {});
+  return run;
+}
+
+/** Tries again only when the printer was never reached, so nothing is printed twice. */
+async function withRetry(printer, queue, attempt) {
+  // After a failed job the next one gets a single try, so a printer that is switched off
+  // does not hold up the counter. One good job brings the retries back.
+  const delays = queue.failing ? [] : RETRY_DELAYS;
+  for (let i = 0; ; i++) {
+    try {
+      const result = await attempt();
+      if (queue.failing || i) logLine(`${printer.name} is answering again`);
+      queue.failing = false;
+      return result;
+    } catch (error) {
+      logLine(`${printer.name} (${printer.ip}:${printer.port}) try ${i + 1}: ${error.code || ''} ${error.message}`);
+      if (!error.notReached || i >= delays.length) {
+        queue.failing = true;
+        throw error;
+      }
+      await wait(delays[i]);
+    }
+  }
+}
+
+/** Opens one connection, sends the data (if any) and waits until the connection is closed. */
+function connectOnce(printer, data) {
+  return new Promise((resolve, reject) => {
+    const client = new net.Socket();
+    let connected = false;
+    let failure = null;
+    let flushed = false;
+    let timer = setTimeout(() => {
+      failure = Object.assign(new Error('Connection timeout'), { code: 'ETIMEDOUT' });
+      client.destroy();
+    }, CONNECT_TIMEOUT);
+
+    client.on('connect', () => {
+      connected = true;
+      clearTimeout(timer);
+      client.resume(); // read and drop status bytes; unread bytes make the close a reset
+      timer = setTimeout(() => {
+        failure = new Error('Print transmission timed out');
+        client.destroy();
+      }, SEND_TIMEOUT);
+      client.end(data && data.length ? data : undefined, () => {
+        flushed = true;
+        // Some printers never close their side: free the connection for the next job
+        clearTimeout(timer);
+        timer = setTimeout(() => client.destroy(), 1000);
+      });
+    });
+    client.on('error', (error) => { failure = failure || error; });
+    client.on('close', () => {
+      clearTimeout(timer);
+      // Once every byte was handed over, a late reset is not a failed print
+      if (flushed || (connected && !failure)) return resolve();
+      const error = failure || new Error('Printer closed the connection');
+      error.notReached = !connected;
+      reject(error);
+    });
+    client.connect(printer.port, printer.ip);
+  });
+}
+
 /**
  * Send data to a single printer
  */
 function sendToPrinter(printer, data) {
-  return new Promise((resolve, reject) => {
-    const client = new net.Socket();
-    let settled = false;
-    const closeTimer = setTimeout(() => {
-      client.destroy();
-      finish(new Error('Print transmission timed out'));
-    }, 10000);
-    const finish = error => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(closeTimer);
-      if (error) reject(error);
-      else resolve({ printer: printer.name, status: 'success' });
-    };
-    
-    client.setTimeout(5000);
-    
-    client.connect(printer.port, printer.ip, () => {
-      console.log(`✓ Connected to ${printer.name} at ${printer.ip}:${printer.port}`);
-      // Resolve once bytes are flushed. Some printers never close their side,
-      // so waiting for 'close' would report a timeout after a good print.
-      client.end(data, () => {
-        console.log(`✓ ${printer.name} job sent`);
-        finish();
-        setTimeout(() => client.destroy(), 1000);
-      });
+  return inLine(printer, (queue) => withRetry(printer, queue, () => connectOnce(printer, data)))
+    .then(() => {
+      console.log(`✓ ${printer.name} job sent`);
+      return { printer: printer.name, status: 'success' };
     });
-    
-    client.on('error', (err) => {
-      console.error(`✗ ${printer.name} error:`, err.message);
-      finish(err);
-    });
-    
-    client.on('timeout', () => {
-      console.error(`✗ ${printer.name} timeout`);
-      client.destroy();
-      finish(new Error('Connection timeout'));
-    });
-  });
 }
 
 /**
  * Test connection to a single printer
  */
 function testPrinter(printer) {
-  return new Promise((resolve, reject) => {
-    const client = new net.Socket();
-    
-    client.setTimeout(3000);
-    
-    client.connect(printer.port, printer.ip, () => {
-      console.log(`✓ ${printer.name} is reachable`);
-      client.destroy();
-      resolve(printer.name);
-    });
-    
-    client.on('error', (err) => {
-      console.error(`✗ ${printer.name} unreachable:`, err.message);
-      reject(err.message);
-    });
-    
-    client.on('timeout', () => {
-      client.destroy();
-      reject('Connection timeout');
-    });
-  });
+  return inLine(printer, (queue) => withRetry(printer, queue, () => connectOnce(printer))).then(() => printer.name);
+}
+
+const LOG_FILE = path.join(__dirname, 'print-server.log');
+/** Printer problems with their time, so a failure at the shop can be looked up later. */
+function logLine(message) {
+  const line = `${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}  ${message}`;
+  console.log(line);
+  if (require.main !== module) return;
+  try {
+    if (fs.existsSync(LOG_FILE) && fs.statSync(LOG_FILE).size > 500000) fs.truncateSync(LOG_FILE);
+    fs.appendFileSync(LOG_FILE, line + '\n');
+  } catch (_) { /* a full or read-only disk must not stop printing */ }
 }
 
 if (require.main === module) {
   {
   // Printer IPs come from the website settings via /print-to; env vars are optional
   const app = createApp();
-  app.listen(PORT, HOST, () => {
+  // One unexpected error must not stop printing for the whole shop
+  process.on('uncaughtException', (error) => logLine(`Unexpected error: ${error.stack || error}`));
+  process.on('unhandledRejection', (error) => logLine(`Unexpected error: ${(error && error.stack) || error}`));
+  const server = app.listen(PORT, HOST, () => {
+  logLine('Print server started');
   console.log(`
 ╔════════════════════════════════════════════╗
 ║   Multi-Printer Server Running!            ║
@@ -259,6 +304,14 @@ if (require.main === module) {
 
 Ready to print to BOTH printers simultaneously!
   `);
+  });
+  server.on('error', (error) => {
+    if (error.code === 'EADDRINUSE') {
+      console.error(`The print server is already running (port ${PORT} is in use).`);
+      process.exit(2); // start-print-server.bat does not restart on this code
+    }
+    logLine(`Print server could not start: ${error.message}`);
+    process.exit(1);
   });
   }
 }

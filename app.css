@@ -1452,6 +1452,29 @@
     /* Edit Bill dialog (orders queue) */
     .edit-order-modal { width: 460px; }
     .edit-order-list { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
+    .edit-add-toggle {
+      width: 100%; min-height: 44px; margin-top: 10px; border-radius: 10px; cursor: pointer;
+      background: transparent; border: 1px dashed var(--line, rgba(217, 170, 69, .45)); color: inherit; font-family: inherit; font-size: .95rem; font-weight: 600;
+    }
+    .edit-add-toggle:hover { background: rgba(217, 170, 69, .08); }
+    .edit-add-panel { margin-top: 8px; }
+    .edit-add-panel input { width: 100%; min-height: 44px; padding: 0 12px; font-size: 1rem; }
+    .edit-add-menu { max-height: 26vh; overflow-y: auto; margin-top: 6px; }
+    .edit-add-cat { padding: 10px 4px 4px; color: var(--muted); font-size: .78rem; font-weight: 600; }
+    .edit-add-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 10px;
+      background: transparent; border: 0; border-radius: 8px; color: inherit; font-family: inherit; font-size: .95rem; text-align: left; cursor: pointer;
+    }
+    .edit-add-item:hover:not(:disabled), .edit-add-item:focus-visible { background: rgba(217, 170, 69, .12); }
+    .edit-add-item:disabled { opacity: .5; cursor: not-allowed; }
+    .edit-add-price { flex: none; font-weight: 600; }
+    .edit-new-tag { padding: 1px 6px; border-radius: 6px; background: rgba(217, 170, 69, .2); font-size: .7rem; font-weight: 700; }
+    /* The save buttons stay on screen while the menu is open */
+    .edit-order-modal { padding-bottom: 0 !important; }
+    .edit-order-modal .modal-actions { position: sticky; bottom: 0; z-index: 2; flex-wrap: wrap; padding: 12px 0 18px; background: #1c1511; }
+    .edit-order-modal .modal-actions .btn { flex: 1 1 auto; }
+    .edit-order-modal:has(.edit-add-panel:not([hidden])) .edit-order-list { max-height: 26vh; }
+    .edit-order-modal .modal-actions .btn-primary { flex: 1 0 100%; }
     .edit-order-was { color: var(--muted); font-weight: 500; font-size: .85rem; text-decoration: line-through; margin-left: 6px; }
     .oq-btn-edit { background: transparent; }
 
@@ -1480,6 +1503,6 @@ body[data-page="history"] .hist-actions { flex-direction: column; }
 .edit-order-type { margin: 12px 0; }
 .edit-order-type .toggle-btn { flex: 1; min-height: 44px; }
 @media (max-width: 480px) {
-  .edit-order-modal .modal-actions { flex-wrap: wrap; }
-  .edit-order-modal .modal-actions .btn-primary { flex: 1 0 100%; }
+  .edit-order-modal h3 { font-size: 1.3rem; }
+  .edit-order-modal .modal-actions .btn { padding-left: 10px; padding-right: 10px; min-width: 0; }
 }

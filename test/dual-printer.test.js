@@ -296,7 +296,7 @@ test('print server reports a real printer failure', async () => {
   vm.runInContext("printerConnections.printer1.type = 'wifi'; printerConnections.printer1.ip = '192.168.1.8'; printerConnections.printer1.port = 9100;", context);
   const result = await vm.runInContext("sendToPosiflow('printer1', new Uint8Array([1]))", context);
   assert.equal(result.success, false);
-  assert.match(result.error, /ECONNREFUSED/);
+  assert.match(result.error, /192\.168\.1\.8 refused the job/);
 });
 
 test('/print-to relays to private LAN printers only', async () => {

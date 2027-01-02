@@ -92,10 +92,15 @@
       <button type="button" class="toggle-btn" data-val="Take Away" onclick="setEditOrderType('Take Away')">Take away <span class="opt-extra">+&#x20B9;5 per item</span></button>
     </div>
     <div class="edit-order-list" id="editOrderList"></div>
+    <button type="button" class="edit-add-toggle" id="editAddToggle" aria-expanded="false" aria-controls="editAddPanel" onclick="toggleEditAdd()">+ Add items</button>
+    <div class="edit-add-panel" id="editAddPanel" hidden>
+      <input type="search" id="editAddSearch" placeholder="Search the menu" aria-label="Search the menu" autocomplete="off" oninput="renderEditAddMenu()">
+      <div class="edit-add-menu" id="editAddMenu"></div>
+    </div>
     <div class="modal-actions">
       <button class="btn btn-secondary" onclick="closeEditOrder()">Cancel</button>
-      <button class="btn btn-secondary" id="editOrderPrintBtn" data-fold-icon="printer" data-fold-done="Printed" onclick="saveEditOrder(true)" title="Save and print the updated order on the kitchen printer (Printer 2)">Save and print</button>
-      <button class="btn btn-primary" data-fold-icon="save" data-fold-done="Saved" onclick="saveEditOrder(false)">Save</button>
+      <button class="btn btn-secondary" data-fold-icon="save" data-fold-done="Saved" onclick="saveEditOrder(false)">Save without printing</button>
+      <button class="btn btn-primary" id="editOrderPrintBtn" data-fold-icon="kitchen" data-fold-done="Saved" onclick="saveEditOrder(true)" title="Save, then print on the kitchen printer (Printer 2)">Save and print in kitchen</button>
     </div>
   </div>
 </div>
